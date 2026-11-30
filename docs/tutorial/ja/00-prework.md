@@ -29,11 +29,12 @@ macOS は、コマンド 1 つの手順をまっさらな Mac で実際に通す
 | RAM 16〜48 GB で、GPU メモリ 12 GB 以上の GPU がない（Ollama アプリのない Apple シリコンも） | `qwen2.5:7b` | 4.7 GB |
 | GPU メモリ 12 GB 以上の NVIDIA GPU、または 24 GB 以上の Apple シリコン（ユニファイドメモリ：CPU と GPU が共有するメモリ）で **[Ollama アプリ](https://ollama.com/download) をインストール済み** | `qwen2.5:14b` | 9.0 GB |
 | RAM 48 GB 以上 | `qwen3:30b` | 18.6 GB |
-| 指定したときだけ：`STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b` | `llama3.2:3b` | 2.0 GB |
+| 指定したときだけ：`STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b` | `llama3.2:3b` | 2.0 GB |
 
-ネットワークが遅い場合は、`STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model qwen2.5:7b` とするとダウンロードを
-小さく抑えられます。ノート PC の CPU ではモデルの動作は遅いものの、使うことは
-できます。回答に数十秒かかることを見込んでおいてください。
+ネットワークが遅い場合は、手順 3 のどちらかの完全なコマンドに
+`--model qwen2.5:7b` を付けると、ダウンロードを小さく抑えられます。
+ノート PC の CPU ではモデルの動作は遅いものの、使うことはできます。
+回答に数十秒かかることを見込んでおいてください。
 
 ## 1A. コンテナエンジン（Docker または Podman）を用意する
 
@@ -64,19 +65,18 @@ sudo loginctl enable-linger "$USER"
 systemctl --user enable --now podman.socket
 ```
 
-どちらの場合も、Compose とルートレスサービスを確認し、手順 3 と同じ
-ターミナルでこのエンジンを選択します。
+どちらの場合も、Compose とルートレスサービスを確認します。
 
 ```bash
 podman --version
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
 すでに Docker が動いている場合は、そのまま Docker を使えます。
-`docker compose version && docker info` を確認し、
-`export STANDALONE_ENGINE=docker` を選んでください。
+`docker compose version && docker info` を確認してください。手順 3 には
+各エンジンの完全なコマンドがあります。選択は `up` の行に直接書くため、
+別に `export` する必要はありません。
 
 ### macOS：Homebrew で Podman を導入する
 
@@ -89,7 +89,6 @@ podman machine init --memory 8192 --disk-size 30
 podman machine start
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
 `podman compose` は、ここで Homebrew から入れた Compose v2 プラグインを使います。
@@ -112,8 +111,9 @@ Ubuntu ディストリビューションに対して WSL 連携を有効にし�
 ```bash
 docker compose version
 docker info
-export STANDALONE_ENGINE=docker
 ```
+
+手順 3 の Docker の完全なコマンドを使います。エンジンはその行で選択します。
 
 **B：Ubuntu 内でルートレス Podman を使う。** 必要なら Ubuntu を入れてから、
 systemd と Podman を有効にします。
@@ -138,7 +138,6 @@ systemctl --user enable --now podman.socket
 podman --version
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
 最初に `no supported container engine found` が出た場合は、お使いの OS の確認を
@@ -163,18 +162,28 @@ git submodule update --init umrs     # --recurse-submodules なしで clone し�
 ときだけです。bun をインストールできない場合は、この手順のあとに
 `r4 tui install` でリリース版のバイナリを取得します。
 
+手順 1A で確認したエンジンを選び、**どちらか 1 つ**の完全なコマンドを
+実行します。
+
 ```bash
-STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+# Docker
+STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+
+# Podman
+STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
 ```
 
-`STANDALONE_MINIMAL=1` で小さいチュートリアル用 UMRS パッケージを使います。
-Markdown RAG、通常の PDF/PPTX テキスト抽出、チャット、埋め込みはそのままで、
-Docling のレイアウト抽出と GLiNER の事前タグ付けを省きます。
-`STANDALONE_MULTILINGUAL=1` は、実測 **1.13 GB** の
+エンジン、多言語埋め込み、minimal パッケージの指定は、すべて `up` の行に
+直接書きます。コマンドをコピーするだけで 3 つの選択がそろい、別の
+`export` は不要です。`STANDALONE_MINIMAL=1` で小さいチュートリアル用
+UMRS パッケージを使います。Markdown RAG、通常の PDF/PPTX テキスト抽出、
+チャット、埋め込みはそのままで、Docling のレイアウト抽出と GLiNER の
+事前タグ付けを省きます。`STANDALONE_MULTILINGUAL=1` は、実測 **1.13 GB** の
 `intfloat/multilingual-e5-base` を専用の **me5b** 埋め込み空間に取得し、
 日本語の検索に使います。元の e5 空間とボリュームはそのまま残ります。
-`up` の再実行時も両方の接頭辞を付けてください。`STANDALONE_MINIMAL=1` を外すと
-full イメージ、`STANDALONE_MULTILINGUAL=1` を外すと e5-base-v2 が既定に戻ります。
+`up` を再実行するときも、同じ完全なコマンドを使ってください。
+`STANDALONE_MINIMAL=1` を外すと full イメージ、
+`STANDALONE_MULTILINGUAL=1` を外すと e5-base-v2 が既定に戻ります。
 
 このコマンドは次のことを順に行います。
 
@@ -188,7 +197,8 @@ full イメージ、`STANDALONE_MULTILINGUAL=1` を外すと e5-base-v2 が既�
 5. スタックを `r4` の接続先 `standalone` として登録
 6. 動作確認（チャット 1 回、文書のアップロード 1 回、検索 1 回）
 
-`STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --yes` とすると、途中の質問にはすべて既定値で答えます。
+上のどちらかの完全なコマンドに `--yes` を付けると、途中の質問にはすべて
+既定値で答えます。
 
 bun をこの手順の*あと*に入れた場合や、あとで `git pull` した場合は、クライアントと
 コンソールを最新にしてください（`./r4-local up` を再実行しても、既存の
@@ -265,7 +275,16 @@ r4
 
 `/health` がすべて緑で、1 文の回答と `labs ok` が返り、FAIL の行がなければ、
 準備は完了です。当日までは `./r4-local down` でスタックを止めておいてください
-（データは残ります）。`STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up` で再び起動します。
+（データは残ります）。再起動するときは、使うエンジンの完全なコマンドを
+もう一度実行します。
+
+```bash
+# Docker
+STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+
+# Podman
+STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+```
 
 *コンソールの外で*（代わりの方法）：`r4 source use standalone`、`r4 doctor`、
 `r4 chat "…"` を使えば、普通のターミナルから同じ確認ができます。

@@ -61,20 +61,24 @@ The lab commands refer to `docs/tutorial/...` inside a matching R4 checkout.
 Follow this repository's guides alongside that material. The R4 standalone
 setup runs **on your own machine**, not in this instructional repository.
 
-For the smallest chat model, the intended standalone invocation from a compatible
-R4 checkout is:
+For the smallest chat model, run **one** complete standalone invocation from a
+compatible R4 checkout:
 
 ```bash
-export STANDALONE_MULTILINGUAL=1
-STANDALONE_ENGINE=docker STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b
+# Docker
+STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b
+
+# Podman
+STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b
 ```
 
-Replace `STANDALONE_ENGINE=docker` with `STANDALONE_ENGINE=podman` when following
-the Podman recipe in prework §1A. On macOS, `STANDALONE_MODEL_HOST=native` uses the
-native Ollama app (Metal) when installed. Existing e5 vectors and volumes are not
-reset by opting into the separate `me5b` multilingual space; **re-ingest the
-Japanese pack** so it receives multilingual-e5 vectors. English material is only
-a diagnostic fallback, not the preferred Japanese path.
+The engine, multilingual embeddings, minimal package and 3B model selection all
+travel with `up`; there is no separate `export` to miss. On macOS,
+`STANDALONE_MODEL_HOST=native` uses the native Ollama app (Metal) when installed.
+Existing e5 vectors and volumes are not reset by opting into the separate `me5b`
+multilingual space; **re-ingest the Japanese pack** so it receives multilingual-e5
+vectors. English material is only a diagnostic fallback, not the preferred
+Japanese path.
 
 Only after `up` succeeds should you run:
 

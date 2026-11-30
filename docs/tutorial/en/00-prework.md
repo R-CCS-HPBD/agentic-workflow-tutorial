@@ -29,11 +29,11 @@ download is the "plus the model" in the disk row:
 | 16–48 GB RAM without a ≥ 12 GB GPU (and Apple silicon without the Ollama app) | `qwen2.5:7b` | 4.7 GB |
 | a ≥ 12 GB NVIDIA GPU, or ≥ 24 GB Apple silicon **with the [Ollama app](https://ollama.com/download) installed** | `qwen2.5:14b` | 9.0 GB |
 | 48 GB RAM or more | `qwen3:30b` | 18.6 GB |
-| only on request: `STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b` | `llama3.2:3b` | 2.0 GB |
+| only on request: `STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b` | `llama3.2:3b` | 2.0 GB |
 
-On a slow network, `STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model qwen2.5:7b` keeps the download
-small. On a laptop CPU the model is slow but works; plan for answers that
-take tens of seconds.
+On a slow network, add `--model qwen2.5:7b` to either complete command in
+step 3 to keep the download small. On a laptop CPU the model is slow but
+works; plan for answers that take tens of seconds.
 
 ## 1A. Install a container engine (Docker or Podman)
 
@@ -62,18 +62,17 @@ sudo loginctl enable-linger "$USER"
 systemctl --user enable --now podman.socket
 ```
 
-On either distribution, verify both Compose and the rootless service, then select
-this engine in the same terminal used for step 3:
+On either distribution, verify both Compose and the rootless service:
 
 ```bash
 podman --version
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
-Already running Docker instead? Keep it and select it instead: `docker compose version && docker info`,
-then `export STANDALONE_ENGINE=docker`.
+Already running Docker instead? Keep it and verify `docker compose version && docker info`.
+Step 3 has a complete command for each engine; the choice travels inline with `up`,
+so there is no separate `export` to remember.
 
 ### macOS: Homebrew Podman
 
@@ -86,7 +85,6 @@ podman machine init --memory 8192 --disk-size 30
 podman machine start
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
 `podman compose` uses the Compose v2 plugin just installed by Homebrew. If a
@@ -108,8 +106,9 @@ Windows and enable its WSL integration for your Ubuntu distribution. In Ubuntu:
 ```bash
 docker compose version
 docker info
-export STANDALONE_ENGINE=docker
 ```
+
+Use the complete Docker command in step 3; it selects the engine inline.
 
 **Choice B — rootless Podman in Ubuntu.** Install Ubuntu if needed, then enable
 systemd and Podman:
@@ -134,7 +133,6 @@ systemctl --user enable --now podman.socket
 podman --version
 podman compose version
 podman info
-export STANDALONE_ENGINE=podman
 ```
 
 If the first error was `no supported container engine found`, complete the
@@ -159,26 +157,35 @@ installs the console's dependencies only when bun is already there. If
 bun will not install, `r4 tui install` (after this step) fetches the
 release binary instead.
 
+Choose the engine you verified in step 1A and run **one** complete command:
+
 ```bash
-STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+# Docker
+STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+
+# Podman
+STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
 ```
 
-`STANDALONE_MINIMAL=1` selects the smaller tutorial UMRS package: Markdown RAG,
-embeddings, ordinary PDF/PPTX text parsing and chat remain, while Docling layout
-extraction and GLiNER pre-tagging are omitted. `STANDALONE_MULTILINGUAL=1`
-stages the measured **1.13 GB** `intfloat/multilingual-e5-base` model into the
-separate **me5b** embedding space for reliable Japanese retrieval; the original
-e5 space stays intact. Use both prefixes whenever you rerun `up`; without
-`STANDALONE_MINIMAL=1`, the full image remains the default, and without
-`STANDALONE_MULTILINGUAL=1`, e5-base-v2 remains the default embedder.
+The engine, multilingual embeddings and minimal package are deliberately inline
+with `up`: copying the command preserves all three choices, without a separate
+`export`. `STANDALONE_MINIMAL=1` selects the smaller tutorial UMRS package:
+Markdown RAG, embeddings, ordinary PDF/PPTX text parsing and chat remain, while
+Docling layout extraction and GLiNER pre-tagging are omitted.
+`STANDALONE_MULTILINGUAL=1` stages the measured **1.13 GB**
+`intfloat/multilingual-e5-base` model into the separate **me5b** embedding space
+for reliable Japanese retrieval; the original e5 space stays intact. Reuse the
+same complete command whenever you rerun `up`; without `STANDALONE_MINIMAL=1`,
+the full image remains the default, and without `STANDALONE_MULTILINGUAL=1`,
+e5-base-v2 remains the default embedder.
 
 This checks your machine (memory, disk, ports, tools), chooses and
 downloads the model, starts the local UMRS (database, object store, model
 server) in containers, installs the `r4` client into `.venv/` (it needs
 [`uv`](https://docs.astral.sh/uv/) and prints how to install it if
 missing), registers the stack as the `r4` source `standalone`, and ends
-with a smoke test: one chat, one document upload, one query.
-`STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --yes` answers the questions with the defaults.
+with a smoke test: one chat, one document upload, one query. Append `--yes`
+to either complete command above to answer the questions with the defaults.
 
 If you installed bun *after* this step, or after a later `git pull`, bring
 the client and the console up to date (a re-run of `./r4-local up` keeps
@@ -252,8 +259,16 @@ explains) and the lab files. WARN rows are optional; any FAIL row, please
 send us the whole table.
 
 All green in `/health`, a one-sentence answer, `labs ok` and no FAIL row?
-You are ready. Stop the stack until the day with
-`./r4-local down` (your data stays); `STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up` starts it again.
+You are ready. Stop the stack until the day with `./r4-local down` (your data
+stays). Restart with the same complete command for your engine:
+
+```bash
+# Docker
+STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+
+# Podman
+STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up
+```
 
 *Outside the console* (fallback): `r4 source use standalone`, `r4 doctor`
 and `r4 chat "…"` do the same checks from a plain terminal.

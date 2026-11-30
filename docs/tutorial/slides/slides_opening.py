@@ -1095,9 +1095,8 @@ def story_slide(deck: Deck) -> None:
 
 _ENV_TAIL = (
     "cd r4\n"
-    "export STANDALONE_MULTILINGUAL=1\n"
-    "STANDALONE_ENGINE=docker STANDALONE_MINIMAL=1 \\\n"
-    "  ./r4-local up --model llama3.2:3b\n"
+    "STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 \\\n"
+    "  STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b\n"
     "# 10+2+1.13+5 GB: stack/chat/multilingual/labs; public image, no login\n"
     "\n"
     "# today — the 5-minute check, in a terminal (repository folder)\n"
