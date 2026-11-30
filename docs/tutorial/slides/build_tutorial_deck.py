@@ -47,7 +47,7 @@ FOOTER = (
 )
 TITLE = {"en": "R4 + UMRS tutorial", "ja": "R4 + UMRS チュートリアル"}
 # Fixed, so a rebuild with unchanged slides gives the same metadata.
-DECK_DATE = datetime(2026, 11, 29)
+DECK_DATE = datetime(2026, 12, 1)
 
 
 def set_core_properties(prs, code: str) -> None:

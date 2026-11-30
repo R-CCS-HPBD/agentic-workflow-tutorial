@@ -761,12 +761,16 @@ LAB24_TASKS = [
     (
         ("Reuse existing code", "既存コードの再利用"),
         (
-            "“Turn workflows/legacy/plot_travel_times.py into a fourth step 'plot' after 'rank'. "
-            "No matplotlib in steps (only the standard library, NumPy, the umrs SDK): write the "
-            "SVG by hand.”",
-            "「workflows/legacy/plot_travel_times.py を、'rank' の後の 4 つ目のステップ 'plot' に"
-            "して。matplotlib は使えない(標準ライブラリ・NumPy・umrs SDK のみ)ので SVG を自分で"
-            "書いて。」",
+            "“Turn workflows/legacy/plot_travel_times.py into 'plot' after 'rank' (stdlib + "
+            "NumPy, no matplotlib). Write travel_times.svg; upload it with "
+            'ctx.upload_bytes("travel_times.svg", …) and declare "travel_times.svg" in '
+            "StepResult.output_keys. Use file_write/file_edit, set version 1.2.0, then dry-run "
+            "and lint.”",
+            "「workflows/legacy/plot_travel_times.py を 'rank' の後の 'plot' にして"
+            "(matplotlib 不可、標準ライブラリ+NumPy)。travel_times.svg を書き、"
+            'ctx.upload_bytes("travel_times.svg", …) でアップロードし、StepResult.output_keys '
+            'に "travel_times.svg" を宣言。file_write/file_edit で編集し、version 1.2.0、'
+            "dry-run + lint も実行。」",
         ),
     ),
     (
@@ -777,10 +781,14 @@ LAB24_TASKS = [
         ),
     ),
     (
-        ("Debug from the error", "エラーから直す"),
+        ("Debug local vs server", "ローカルとサーバの失敗を区別"),
         (
-            "“The run failed. Read 'r4 workflow results <id>', find the cause, fix it, re-run.”",
-            "「実行が失敗した。'r4 workflow results <id>' を読んで原因を見つけ、直して再実行して。」",
+            "“Local dry-run failure: fix the traceback and rerun dry-run + lint; no execution ID "
+            "or uploaded version exists. Server failure: use its real ID, fix, then bump "
+            "1.2.0 → 1.2.1, upload and rerun (never overwrite).”",
+            "「ローカルのドライラン失敗:トレースバックを読み、修正して dry-run + lint を再実行"
+            "(実行 ID もアップロード版もない)。サーバ実行の失敗:実際の ID を使って直し、"
+            "1.2.0 → 1.2.1 に上げて再アップロード・再実行(上書きしない)。」",
         ),
     ),
 ]
@@ -843,8 +851,9 @@ AGENT_ROW_STEPS = (0.98, 0.8, 0.98, 0.98, 0.84)
 
 
 def _lab24_tasks(slide, w) -> None:
+    row_heights = (1.55, 0.85, 1.25)
+    y = BODY_TOP
     for i, (head, text) in enumerate(LAB24_TASKS):
-        y = BODY_TOP + i * Inches(1.18)
         badge(slide, MARGIN, y + Inches(0.02), str(i + 1), size=Inches(0.42), font=14)
         text_box(
             slide,
@@ -860,28 +869,34 @@ def _lab24_tasks(slide, w) -> None:
             MARGIN + Inches(0.58),
             y + Inches(0.38),
             w - Inches(0.58),
-            Inches(0.78),
+            Inches(row_heights[i] - 0.42),
             text,
-            Style(12, INK, italic=i != 1, mono=i == 1),
+            Style(12 if i == 1 else 11, INK, italic=i != 1, mono=i == 1),
         )
+        y += Inches(row_heights[i])
 
 
 def _lab24_compare(slide, y, w) -> None:
-    rect(slide, MARGIN, y, w, Inches(1.05), fill=TINT, rounded=True)
+    rect(slide, MARGIN, y, w, Inches(1.45), fill=TINT, rounded=True)
     text_box(
         slide,
         MARGIN + Inches(0.2),
         y + Inches(0.14),
         w - Inches(0.4),
-        Inches(1.0),
+        Inches(1.24),
         (
-            "**Compare the agent's step with yours:** no matplotlib import? The step added to "
-            "workflow.json with depends_on? run_local.py and lint passed before the upload?",
-            "**エージェントの成果を自分の版と比べる:**matplotlib を import していないか? "
-            "workflow.json に depends_on 付きで追加したか? アップロード前に run_local.py と lint を"
-            "通したか?",
+            "**Check:** input bucket, depends_on and output_keys; v1.2.0; dry-run + lint.\n"
+            "!test -f local-run/local-output/travel_times.svg\n"
+            "After 1.2.0 upload/run: WAIT for terminal status in Work (/work) or with "
+            "r4 workflow watch <id>; then /workflow results <id> must list the SVG. "
+            "Download it from <you>.default.seismic-output.",
+            "**確認:** 入力バケット、depends_on、output_keys、version 1.2.0、dry-run + lint。\n"
+            "!test -f local-run/local-output/travel_times.svg\n"
+            "upload/run 後は Work(/work) か r4 workflow watch <id> で最終状態を待つ。"
+            "/workflow results <id> に SVG を確認し、<you>.default.seismic-output から"
+            "ダウンロード。",
         ),
-        Style(13, INK),
+        Style(11, INK),
     )
 
 
@@ -914,12 +929,20 @@ def lab24_slide(deck: Deck) -> None:
     )
     left_w = Inches(6.25)
     _lab24_tasks(slide, left_w)
-    _lab24_compare(slide, BODY_TOP + Inches(3.62), left_w)
+    _lab24_compare(slide, BODY_TOP + Inches(3.65), left_w)
     _agent_panel(slide, MARGIN + left_w + Inches(0.3), CONTENT_W - left_w - Inches(0.3))
     notes(
         slide,
         (
-            "30 min. Skills install from a GitHub owner/repo path (r4 skill github install); "
+            "30 min. Task path: after rank, the plot step uses stdlib + NumPy, writes "
+            "travel_times.svg, uploads it with ctx.upload_bytes, declares it in "
+            "StepResult.output_keys, and starts at version 1.2.0. Verify the dry-run artifact "
+            "with !test -f local-run/local-output/travel_times.svg. A local dry-run failure has "
+            "no execution ID and no uploaded version to patch. After upload/run, wait for "
+            "terminal status in Work or r4 workflow watch, then require the SVG in /workflow "
+            "results and download it from the output bucket. A server failure uses its real ID "
+            "and a 1.2.1 patch upload; never overwrite an existing version. "
+            "Skills install from a GitHub owner/repo path (r4 skill github install); "
             "installing by a full URL is not supported yet, so name the shared catalogue repo on "
             "the day. Right panel, top to bottom: (1) workflow_ops activates when your message "
             "holds 'workflow(s)', 'pipeline', 'dag' … as a whole English word "
@@ -947,7 +970,15 @@ def lab24_slide(deck: Deck) -> None:
             "version, re-run "
             "(SKILL.md § Authoring feedback loop). Returning a tool error to the model as a result is general (Claude "
             "Code's is_error results, the OpenAI Agents SDK's failure_error_function).",
-            "30 分。スキルは GitHub の owner/repo 形式で導入する(r4 skill github install)。完全な URL "
+            "30 分。課題の流れ:rank の後の plot ステップは標準ライブラリと NumPy を使い、"
+            "travel_times.svg を書き、ctx.upload_bytes でアップロードして "
+            "StepResult.output_keys に宣言し、version 1.2.0 とする。ドライランの成果物は "
+            "!test -f local-run/local-output/travel_times.svg で確認する。ローカルのドライラン"
+            "失敗には実行 ID も、修正対象となるアップロード版もない。upload/run のあとは Work か "
+            "r4 workflow watch で最終状態を待ち、/workflow results に SVG があることを確認して"
+            "出力バケットからダウンロードする。サーバ実行の失敗では実際の ID を使い、1.2.1 に"
+            "上げて再アップロードする。既存のバージョンは上書きしない。スキルは GitHub の "
+            "owner/repo 形式で導入する(r4 skill github install)。完全な URL "
             "での導入はまだできないので、当日は共有カタログのリポジトリ名を示す。右の枠(上から順に)。"
             "(1)workflow_ops は、依頼文に 'workflow(s)'・'pipeline'・'dag' などの英単語が単語として"
             "含まれると有効になる(builtin/workflow_ops/SKILL.md, x-r4-keywords、skills.py::Skill.matches)。日本語の語は"
@@ -1027,7 +1058,8 @@ def clinic_slide(deck: Deck) -> None:
         "/workflow results <id>\n"
         "/job <id>  # attempts\n"
         "/logs  # activity pane\n"
-        "!./r4-local logs umrs",
+        "/term  # continuous output\n"
+        "./r4-local logs umrs",
         size=12,
         title=("logs", "ログ"),
     )

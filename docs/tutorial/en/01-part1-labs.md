@@ -1,114 +1,122 @@
-# Part 1 labs — agentic work (labs ~65 min of the ~2 h Part 1)
+# Part 1 labs — seismic first arrivals with R4 (57 min + 8 min practice/quiz = 65 min)
 
-Dated 2026-10-29, revised 2026-11-23 (checked against the code again: model
-register, allow rules, knowledge ingest, long runs; then walked live on the
-7B tier and rewritten to match the fixes of that dry run; after the
-re-check the same day, Labs 1.1, 1.2 and 1.5 got reference scripts that
-print the answer for the 7B tier) · R4 + UMRS tutorial · EN ([日本語](../ja/01-part1-labs.md)) ·
-Part 1 section of `slides/tutorial-r4-umrs.en.pptx` (labs: slides 32–43) ·
-background reading:
-[04-background-model-agent-harness.md](04-background-model-agent-harness.md)
+Dated 2026-10-29; technical steps rechecked on a stand-alone stack with
+`qwen2.5:7b` on 2026-11-23; wording reorganized 2026-12-01 · R4 + UMRS
+tutorial · EN ([日本語](../ja/01-part1-labs.md)) · Part 1 of
+`slides/tutorial-r4-umrs.en.pptx` (Labs 1.1–1.5, good practice, and quiz:
+slides 32–43)
 
-Every step here was checked against the code on 2026-10-29 and walked live
-on a stand-alone stack with `qwen2.5:7b` on 2026-11-23; the timings and
-residuals were measured on a workstation (full answer key:
-`docs/tutorial/data/README.md`). **Everything happens inside the R4
-console.** Open it once, from the repository folder — the clone, where
-`./r4-local` is (not its `r4/` subfolder, which has no `.venv`):
+The timings and residuals below were measured on a workstation. The full
+answer key is in `docs/tutorial/data/README.md`.
+
+## Prepare for the labs
+
+You will download observed earthquake arrivals, plot them, optimize a 3-D
+travel-time solver, test retrieval and customization, and compare predictions
+with observations. Work from the repository root: the clone that contains
+`./r4-local`, not its `r4/` subfolder.
+
+**You need:**
+
+- the [pre-work](00-prework.md) completed, including the running stand-alone
+  stack and the lab Python packages;
+- network access to the ISC Bulletin, or the synthetic data supplied with the
+  tutorial;
+- 57 minutes for Labs 1.1–1.5, plus 8 minutes for good practice and the quiz:
+  65 minutes in total on slides 32–43. Optional stretch work takes longer.
+
+Everything except `./r4-local up/status/doctor` happens inside the R4 console.
+Start it once from the repository root:
 
 ```bash
 source .venv/bin/activate
 r4
 ```
 
-## Console cheat sheet
+A line beginning with `/` is a console command. A line beginning with `!` runs
+in your workspace login shell and its output also goes to the model. Use
+`.venv/bin/python`, not bare `python`, in `!` commands: a login shell can put a
+different Python first, especially on macOS. The [console quick
+reference](#console-quick-reference) is at the end of this page.
 
-| To… | In the console |
-|---|---|
-| check the connection | `/source` (pick `standalone`), `/health` |
-| see settings, skills, MCP tools | **Ctrl+P** → "Open pane: Settings" (typing `/settings` does not open it; F7 is not bound) |
-| choose the chat model | `/models` (picker); `/models default <name>` saves it |
-| download another model | `/term`, then `deploy/standalone/standalone.sh model pull <name> && deploy/standalone/standalone.sh model register <name>` (register replaces the stack's one chat model) |
-| see every tool call | **Ctrl+O** (verbose trace); **F9** Activity tray (Agent / Tools / Events) |
-| answer a tool approval | **y** once · **a** for the rest of the session · **n** no (the agent is told you said no; the tool stays available); **a** is not offered for the always-ask tools; **Shift+Tab** cycles the mode (chat → plan → autopilot) |
-| allow web access | `/web` (off / allowlist / public) — it filters `web_fetch` and `web_search` only, unless `/sandbox on` |
-| coding mode | `/code on`; run a script: `/code run <file> --timeout N -- <args>` (cwd = repository folder; stops after 60 s unless `--timeout N`, written before the `--`; the console holds chat and prints the output at the end, so runs you want to watch go in `/term`) |
-| a short shell command | `!<command>` — runs in the workspace in a login shell; the output also goes to the model. Call `.venv/bin/python`, not bare `python` |
-| long or interactive output | `/term` (a terminal pane; click it to type there). The pane takes **every** key: click the chat column to type in the console again, then `/term share [N]` hands the last N lines to the agent |
-| knowledge (RAG) | `!r4 rag bulk-upload <folder> --project default` (a folder) · `/rag upload <file>` (one file) · `/acquisition [off|extend <graph>]` · `/rag docs` · `/rag <question>` · `/knowledge <query>` (bare `/knowledge`: status card) · `/rag router on` (retrieval into every chat turn, this session; `off`, `default`) |
-| tokens and context | `/cost` (turns, prompt, completion tokens, summed over the session) · `/context` (the window, R4's working budget, and what the **last request** was made of; Lab 1.1 step 7) |
-| one prompt without the console | `r4 -p "…"` runs in chat mode: read-only tools run, anything that would ask is refused, with a hint · `r4 --yolo -p "…"` runs in autopilot (it says so on stderr; deny rules hold; deletions are refused) |
-| skills, MCP | `/skills` (`/skills on <name>`) · `/mcp`, `/mcp tools` |
-| saved permission rules | `/settings rules`; or edit `~/.config/r4/permissions.json` (Lab 1.3) |
-| workflows (Part 2) | `/workflow …` · `/work` (Alt+W: graph) |
-| keep or undo | `/export <file>.md` (bare `/export` previews) · `/retry` · `/rewind` (or Esc Esc on an empty prompt) · `/sessions export [id]` |
-| leave / restart | `/quit`, then **Ctrl+Q** to confirm (or Ctrl+Q twice within 3 s), then `r4` again in the same terminal |
+### Choose the right prompt for a small model
 
-A plain terminal is needed only for `./r4-local up/status/doctor`.
+On the 16 GB tier (3B or 7B), use the **3B/7B prompt** where one is supplied as
+the primary path, before attempting a free-form task. In the `qwen2.5:7b` dry
+run, the model followed prompts that named a script and tool, but often failed
+free-form multi-step tasks and calculations from raw data. The reference path
+does the computation; the model runs it and relays the result.
 
-**On a small model (3B or 7B, the 16 GB tier).** The dry run on
-`qwen2.5:7b` showed what to expect: a small model follows a prompt that
-names the script or the tool, and fails most free-form multi-step tasks
-(it invents file ids, claims success it did not check, or loops), and it
-gets wrong anything it must compute from the data itself (the farthest
-station, a per-phase mean). Labs 1.1, 1.2 and 1.5 therefore have a **7B
-prompt** that does the planning for the model: it has the agent run a
-**reference script that prints the answer** and relay that line, and you
-can run the same script yourself with `!`. Lab 1.3 has an **answer-key
-solver** to copy. Lab 1.4's A–C are your own console commands; its stretch
-D–E has no fallback — compare with the checklist given there. Use them
-without guilt: the point of
-Part 1 is to see the harness (approvals, trace, context, retrieval, rules),
-and that works the same with a small model. One more reason to name the
-tool: on a window of 32k tokens or less, R4 leaves out of each request the
-tool **families your message does not name** — *file* (`file_write`),
-*python* (`python_exec`), *shell* (`shell_exec`), *web*, *knowledge* … —
-so that the conversation still fits; reading, searching, asking you and
-answering are always there (`R4_TOOL_SELECTION_STRATEGY=passthrough r4`
-sends everything). `/context` shows how many tool schemas the last request
-carried.
+- Labs 1.1 and 1.2 start small models with reference scripts that print the
+  answer.
+- Lab 1.3 starts small models with the answer-key solver or the recorded run.
+- Lab 1.5 provides per-phase means to paste into the prompt.
+- Lab 1.4 A–C uses your own console commands. Stretch D–E has no fallback;
+  use its checklists to assess the result.
 
-**The subject: seismic first arrivals.** A P wave is the first wave an
-earthquake sends to a seismometer. You will download the observed P arrival
-times of a real earthquake, make a 3-D travel-time solver fast with the
-agent, and compare the solver's prediction with the observations.
+Name the required tool in every new request. With a context window of 32k
+tokens or less, R4 omits unnamed tool families such as *file* (`file_write`),
+*python* (`python_exec`), *shell* (`shell_exec`), *web*, and *knowledge* from
+that request. Reading, searching, asking you, and answering remain available.
+Start with `R4_TOOL_SELECTION_STRATEGY=passthrough r4` to send every tool
+schema instead. `/context` shows how many schemas the last request carried.
 
-**The event:** 2021-12-03, Kii Channel (off Wakayama), ISC event
-**621611300** — mb 5.2, 16 km deep, about 70 km from Kobe, no casualties.
-The picks come from the ISC Bulletin. Cite it wherever you use them:
+### Know the event and its data rules
+
+A P wave is the first earthquake wave to reach a seismometer. The event is the
+2021-12-03 Kii Channel earthquake (off Wakayama), ISC event **621611300**:
+mb 5.2, 16 km deep, about 70 km from Kobe, with no casualties.
+
+The picks come from the ISC Bulletin. The repository contains no copy; Lab 1.1
+downloads them live. Cite them wherever you use them:
+
 **International Seismological Centre (2026), On-line Bulletin,
-https://doi.org/10.31905/D808B830.** The repository holds **no copy** of
-these data: you download them live in Lab 1.1. Without a network, use the
-**synthetic** fallback `docs/tutorial/tasks/eikonal/data/synthetic-kii/`
-(an invented event, 30 stations) and say that it is synthetic.
+https://doi.org/10.31905/D808B830.**
 
-## Lab 1.1 — guided task (10 min, slides 32–33)
+Without network access, use
+`docs/tutorial/tasks/eikonal/data/synthetic-kii/`. This is an invented event
+with 30 stations; label every result that uses it as synthetic.
 
-1. `/source` — pick `standalone`; `/health` — all green?
-2. **Ctrl+P** → **Open pane: Settings**. Look at the connection
-   (`localhost:8080`), the skills and the MCP tools.
-3. `/models` — pick the chat model. The quickstart already downloaded and
-   registered one for your memory size. To try another (here
-   `llama3.2:3b`; pick one your memory allows): `/term`, click the pane,
-   then
+## Lab 1.1 — Download and check the ISC picks (10 min, slides 32–33)
 
-   ```bash
-   deploy/standalone/standalone.sh model pull llama3.2:3b && deploy/standalone/standalone.sh model register llama3.2:3b
-   ```
+**Goal:** configure the console, download the first P pick per station within
+2.5°, and verify both the data and the model's context.
 
-   (`pull` only downloads; `register` makes the model visible to `/models`.
-   Do not use `!` for this — no timeout, and the output floods the model's
-   context.) Click the chat column, then `/models default llama3.2:3b`.
-   The stack serves **one** chat model: `register` replaces the previous
-   one, so register your original model again to go back.
-4. **Ctrl+O** — verbose transcript: every tool call is shown. **F9** opens
-   the Activity tray.
-5. `/web` — turn web access on: `public`, or `allowlist` with
-   `www.isc.ac.uk` added. `/web` filters only the agent's `web_fetch` and
-   `web_search`; with the OS sandbox off (the default) the Python/curl
-   download below is not filtered by it at all — with `/sandbox on` it
-   follows the same choice.
-6. Ask:
+**You need:** the console open and access to `www.isc.ac.uk`, or the synthetic
+fallback.
+
+### Connect and inspect the stack
+
+1. Run `/source` and select `standalone`.
+2. Run `/health`.
+
+   **Expected result:** all health checks are green.
+
+3. Press **Ctrl+P**, choose **Open pane: Settings**, and inspect the connection
+   (`localhost:8080`), skills, and MCP tools.
+4. Run `/models` and select the chat model installed by the quickstart.
+5. Press **Ctrl+O** to show every tool call, then **F9** to open the Activity
+   tray.
+6. Run `/web` and choose `public`, or choose `allowlist` and add
+   `www.isc.ac.uk`.
+
+`/web` filters only `web_fetch` and `web_search`. With the OS sandbox off (the
+default), it does not filter Python or curl downloads. With `/sandbox on`, the
+same web choice applies to them.
+
+### Download the picks
+
+1. Send the prompt for your model:
+
+   **3B or 7B — start with this reference-downloader prompt, not the free-form
+   task below:**
+
+   > Run `.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py
+   > --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03`
+   > with shell_exec and tell me the last line it prints. Cite it as: International Seismological Centre (2026), On-line
+   > Bulletin, https://doi.org/10.31905/D808B830.
+
+   **14B or larger — use the free-form task:**
 
    > Download the P-wave picks for ISC event 621611300 (Kii Channel,
    > 2021-12-03) from the ISC Bulletin, keeping the first P per station
@@ -118,211 +126,304 @@ these data: you download them live in Lab 1.1. Without a network, use the
    > how many stations there are and which one is farthest. Cite it as: International Seismological Centre (2026), On-line
    > Bulletin, https://doi.org/10.31905/D808B830.
 
-   The agent asks before it runs a tool: **y** once, **a** for the rest of
-   the session, **n** no — the agent is told
-   you said no and can try another way (**Shift+Tab** cycles the mode:
-   chat → plan → autopilot). The card's first line says why it asks, e.g.
+2. Read each approval card and answer **y** to approve once, **a** to approve
+   for the rest of the session, or **n** to refuse. A refusal is reported to
+   the agent, which may try another method. **Shift+Tab** cycles chat → plan →
+   autopilot.
+
+   The card explains why approval is needed, for example
    `[ask: chat mode: tools that change files or run commands ask]`.
 
-   **7B prompt** (the free-form one above failed 5 of 5 times on
-   `qwen2.5:7b`: an invented file id, then a confident "0 stations"):
+   Spell out the citation: when asked only to “cite the ISC Bulletin”,
+   `qwen2.5:7b` omitted the DOI. The reference script prints the summary, so
+   the model only needs to relay it.
 
-   > Run `.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py
-   > --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03`
-   > with shell_exec and tell me the last line it prints. Cite it as: International Seismological Centre (2026), On-line
-   > Bulletin, https://doi.org/10.31905/D808B830.
+   **Expected result:** **25 stations; the farthest is JHT, about 268 km
+   away.** The final script line resembles
+   `… 25 stations within 2.5°; farthest JHT at 268 km`.
 
-   The citation is spelled out because, asked only to "cite the ISC
-   Bulletin", `qwen2.5:7b` never gave the DOI (2026-11-23).
+3. Check the last CSV rows yourself. They are the farthest stations;
+   `distance_deg` × 111.2 km gives the distance:
 
-   The script ends with a summary line, `… 25 stations within 2.5°;
-   farthest JHT at 268 km`; the model only has to relay it. (Asked to find
-   the farthest station in the CSV itself, `qwen2.5:7b` named the wrong one
-   in 2 of 2 runs on the re-check of 2026-11-23.)
+   ```text
+   !tail -3 docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03/p_picks.csv
+   ```
 
-7. `/context` — what the model was sent. The first lines are two numbers
-   that are easy to confuse: the **context window** (32,768 tokens: what
-   the model server accepts) and R4's **context budget** (25,395: the
-   window × 0.90 − a 4,096-token reserve for the reply; R4 fits every
-   request into this and compacts older turns when a request would pass
-   80 % of it). Then the **last request**, part by part: the system prompt, the instruction
-   files (each `R4.md` / `AGENTS.md` / `CLAUDE.md` loaded, with its size;
-   Lab 1.4 D), the turn context with the active skills, the **tool
-   schemas** (how many the request carried, how many may run this turn),
-   the history (kept *k* of *m* messages), retrieval, your message and the
-   reply reserve. The tool schemas are usually the biggest part. Last come
-   the **session totals** — summed over every model call, so they soon pass
-   the window; `/cost` shows the same sums. When older turns no longer fit,
-   the trace says `history: kept k of m messages` with the fixed costs, not
-   a silent "compacted".
+4. Inspect the trace with **Ctrl+O**. Identify the URL fetched, the tool used,
+   and whether the answer follows from the returned data. Each tool call is
+   one round, and each round is one model call.
 
-Expected: **25 stations; the farthest is JHT, about 268 km away.** Check it
-yourself (the last rows are the farthest; `distance_deg` × 111.2 km):
+The agent may use `python_exec` (urllib) or `shell_exec` (curl) with the ISC
+FDSN event service:
+`https://www.isc.ac.uk/fdsnws/event/1/query?eventid=621611300&includearrivals=true`.
+R4 marks downloaded data and saved files as web content. A later call that
+copies from them asks for approval for that call only (the taint fence;
+handbook 04, §11). You are still responsible for checking the science.
 
-```text
-!tail -3 docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03/p_picks.csv
-```
+### Inspect what R4 sent to the model
 
-The agent fetches with `python_exec` (urllib) or `shell_exec` (curl) from
-the ISC FDSN event service
-(`https://www.isc.ac.uk/fdsnws/event/1/query?eventid=621611300&includearrivals=true`),
-or finds the reference downloader (the 7B prompt names it). If it gets
-stuck, run the reference downloader yourself; it prints the same summary
-line:
+1. Run `/context` immediately after a model response.
+2. Compare these values:
 
-```text
-!.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
-```
+   - **Context window:** 32,768 tokens accepted by the model server.
+   - **R4 context budget:** 25,395 tokens = window × 0.90 − a 4,096-token
+     reply reserve. R4 fits each request into this budget and compacts older
+     turns when a request would exceed 80% of it.
+   - **Last request:** system prompt; each loaded `R4.md` / `AGENTS.md` /
+     `CLAUDE.md` and its size (Lab 1.4 D); turn context and active skills;
+     tool schemas carried and allowed this turn; history kept (*k* of *m*
+     messages); retrieval; your message; and the reply reserve. Tool schemas
+     are usually the largest component.
+   - **Session totals:** sums over every model call, so they can exceed the
+     window. `/cost` shows the same totals.
 
-(`!` runs a login shell, which can put another `python` ahead of the
-activated one — macOS especially — so the examples call `.venv/bin/python`.)
+   When history is compacted, the trace reports
+   `history: kept k of m messages` with fixed costs; it is not a silent
+   “compacted”.
 
-No network? Use `docs/tutorial/tasks/eikonal/data/synthetic-kii/`
-(synthetic: 30 stations, the farthest at 275 km).
+### Recover from download problems
 
-Read the trace (**Ctrl+O**): which URL did it fetch, which tool did it run,
-does the answer follow from what it saw? Each tool call is one round, and
-each round is one model call. R4 marks what the agent downloads with python
-or curl, and the files it saves, as web content: a later call that copies
-from it asks you, for that call only (R4's taint fence, handbook 04, §11).
-Whether the data are right is still yours to check.
+- If the agent stalls, run the reference downloader yourself. It prints the
+  same summary:
 
-## Lab 1.2 — your own task (10 min, slide 34)
+  ```text
+  !.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
+  ```
 
-> With python_exec, using docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03, plot the
-> P travel time (pick time minus origin time) against epicentral distance
-> in km, with one marker per phase (Pg, Pb, Pn). Save it as
-> travel_times.png and estimate the distance where Pn starts to arrive
-> first.
+- If there is no network, use
+  `docs/tutorial/tasks/eikonal/data/synthetic-kii/` and say that it is
+  synthetic.
 
-(Pg: the direct wave in the upper crust · Pb: along the lower crust · Pn:
-refracted just below the Moho.) All three are **P** waves. A small model
-may call Pn an "S-wave" (`qwen2.5:7b` did, 2026-11-23): that is wrong —
-S picks are not in this file.
+  **Expected synthetic result:** 30 stations; the farthest is 275 km away.
 
-**7B prompt** (on `qwen2.5:7b` the prompt above failed every time: once
-it took the first pick as the origin time; on the re-check of 2026-11-23
-one run claimed success with no PNG written and another looped on paths
-and syntax errors — a small model cannot write a working plotting script):
+### Optional: install a different chat model
 
-> Run `.venv/bin/python docs/tutorial/tasks/eikonal/plot_travel_times.py
-> --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03` with
-> shell_exec and tell me what it prints.
+Use a model your memory allows. This example installs `llama3.2:3b`.
 
-`plot_travel_times.py` is the reference script: it plots travel time
-(pick time − `origin_time` from `event.json`) against `distance_deg` ×
-111.195 km, one marker per phase, writes `travel_times.png` into
-`docs/tutorial/tasks/eikonal/local-run/<data folder>/` (ignored by version
-control; `--out <folder>` picks another), and prints the largest Pb, the
-smallest Pn and the crossover distance. The model only relays that line.
-**Answer key** — run it yourself if the agent stalls, or to check its
-claim (the PNG must exist):
+1. Open `/term` and click the terminal pane.
+2. Run:
 
-```text
-!.venv/bin/python docs/tutorial/tasks/eikonal/plot_travel_times.py --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
-```
+   ```bash
+   deploy/standalone/standalone.sh model pull llama3.2:3b && deploy/standalone/standalone.sh model register llama3.2:3b
+   ```
 
-It prints `largest Pb: JJS at 128 km · smallest Pn: JKS at 132 km ·
-crossover ≈ 130 km` (synthetic set: `… S10 at 102 km · … S11 at 110 km ·
-crossover ≈ 106 km`).
+   `pull` downloads; `register` makes the model visible to `/models`. Do not
+   use `!`: there is no timeout and the output would flood the model context.
 
-Expected: Pg and Pb up to 128 km, the first Pn at 132 km (station JKS) — a
-crossover distance (where Pn starts to arrive first) of **about 130 km**. (Synthetic fallback: about 106 km, between
-102 and 110 km.)
+3. Click the chat column and run `/models default llama3.2:3b`.
 
-Then iterate (on 3B/7B, skip this or expect failures): "With
-python_exec, label the farthest station." · "With
-python_exec, fit a straight line to the Pn picks and print its slope as an
-apparent velocity." (The inverse of the Pn slope is the uppermost-mantle
-velocity, about 8 km/s.) Every prompt names `python_exec` because the
-32k-window tool filter (top of this page) looks at each new message on its
-own: "Label the farthest station" alone names no tool family, and the
-request would go out without `python_exec`.
+The stack serves one chat model. `register` replaces the previous model;
+register the original again to return to it.
 
-The built-in `analysis` skill is loaded by words like *plot* and *pandas*;
-its `python_exec` tool runs Python **on your machine, with your own permissions**:
-R4's OS sandbox is off unless you turn it on (`/sandbox on`; ADR-101).
-`ModuleNotFoundError: matplotlib` means pre-work step 5 was skipped.
+## Lab 1.2 — Plot the travel-time curve (10 min, slide 34)
 
-*Stretch:* the knowledge pack's primer (`05-domain-primer-seismic-travel-times.md`)
-gives the crossover distance for one layer over a half-space,
-x = 2h √((v2 + v1) / (v2 − v1)). Ask the agent to compute it with
-KRSO-1D v2's values (h = 28 km, v2 = 7.9 km/s, and v1 = 5.9 or 6.7 km/s)
-and compare with your plot. Why do they differ? (The formula puts the
-source at the surface — this one is 16 km deep — and has one crustal layer,
-not two.)
+**Goal:** plot P travel time against epicentral distance and estimate where Pn
+starts arriving first.
 
-## Lab 1.3 — agentic coding: make the 3-D solver fast (15 min, slides 35–36)
+**You need:** `event.json` and `p_picks.csv` from Lab 1.1, and `matplotlib`
+from pre-work step 5.
+
+1. Send the prompt for your model:
+
+   **3B or 7B — start with the tested plotting script:**
+
+   > Run `.venv/bin/python docs/tutorial/tasks/eikonal/plot_travel_times.py
+   > --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03` with
+   > shell_exec and tell me what it prints.
+
+   **14B or larger — use the free-form plotting task:**
+
+   > With python_exec, using docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03, plot the
+   > P travel time (pick time minus origin time) against epicentral distance
+   > in km, with one marker per phase (Pg, Pb, Pn). Save it as
+   > travel_times.png and estimate the distance where Pn starts to arrive
+   > first.
+
+   Pg is the direct wave through the upper crust, Pb travels along the lower
+   crust, and Pn is refracted just below the Moho. All three are P waves; this
+   file contains no S picks. A small model that calls Pn an S wave is wrong.
+
+   The script computes travel time as pick time − `origin_time` from
+   `event.json`, and distance as `distance_deg` × 111.195 km. It writes
+   `travel_times.png` to
+   `docs/tutorial/tasks/eikonal/local-run/<data folder>/` (git-ignored;
+   `--out <folder>` selects another destination).
+
+   **Expected output:**
+
+   ```text
+   largest Pb: JJS at 128 km · smallest Pn: JKS at 132 km · crossover ≈ 130 km
+   ```
+
+   The synthetic set prints:
+
+   ```text
+   largest Pb: S10 at 102 km · smallest Pn: S11 at 110 km · crossover ≈ 106 km
+   ```
+
+2. If the agent stalls, or to verify its claim, run the script yourself and
+   confirm that the PNG exists:
+
+   ```text
+   !.venv/bin/python docs/tutorial/tasks/eikonal/plot_travel_times.py --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
+   ```
+
+   **Expected result:** Pg and Pb extend to 128 km, and the first Pn is at
+   132 km (station JKS). The crossover is **about 130 km**. For synthetic
+   data, it is about 106 km, between 102 and 110 km.
+
+If you see `ModuleNotFoundError: matplotlib`, complete pre-work step 5. The
+built-in `analysis` skill is activated by words such as *plot*, *matplotlib*,
+and *pandas*; include an English activation word in a Japanese request.
+`python_exec` runs Python **on your machine with your permissions**. The OS
+sandbox is off unless you enable `/sandbox on` (ADR-101).
+
+### Optional: iterate on the plot and fit
+
+On 3B/7B, skip these open-ended iterations or expect failures. Name
+`python_exec` each time because tool selection examines each new message
+independently.
+
+1. Ask: “With python_exec, label the farthest station.”
+2. Ask: “With python_exec, fit a straight line to the Pn picks and print the
+   inverse of its slope as an apparent velocity.”
+
+The inverse of the Pn travel-time slope is the apparent velocity and estimates
+the uppermost-mantle velocity, about 8 km/s.
+
+### Stretch: compare with the one-layer formula
+
+The knowledge-pack primer `05-domain-primer-seismic-travel-times.md` gives the
+crossover distance for one layer over a half-space:
+
+x = 2h √((v2 + v1) / (v2 − v1))
+
+1. Ask the agent to evaluate it using KRSO-1D v2: h = 28 km, v2 = 7.9 km/s,
+   and v1 = 5.9 or 6.7 km/s.
+2. Compare both values with your plot and explain the difference.
+
+The formula assumes a surface source and one crustal layer for either data set.
+The real ISC source is 16 km deep; the synthetic source is 12 km deep.
+KRSO-1D v2 has two crustal layers.
+
+## Lab 1.3 — Optimize the 3-D solver safely (15 min, slides 35–36)
+
+**Goal:** create `my_fast.py` without changing the scientific answer, then run
+the tests and benchmark yourself.
+
+**You need:** Lab 1.1's console and the test packages from pre-work step 5.
+Numba is optional; the NumPy answer key works without it.
 
 `docs/tutorial/tasks/eikonal/eikonal_slow.py` solves the eikonal equation
-|∇T| = 1/v (first-arrival travel time T, velocity v) on a 3-D grid with the
-fast sweeping method. It is correct but written in plain Python loops. The
-tests and the benchmark are the **acceptance check**: you do not have to
-read the agent's code to know whether it is right.
+|∇T| = 1/v for first-arrival time T and velocity v on a 3-D grid with the fast
+sweeping method. It is correct but slow because it uses plain Python loops.
+The tests and benchmark are the acceptance check; max |ΔT| is the largest
+travel-time difference from that reference.
 
-Switch on coding mode with `/code on`, then ask:
+### Choose the path for your model
 
-> Work in docs/tutorial/tasks/eikonal. eikonal_slow.py is correct but too
-> slow for a regional 3-D grid. Write the file my_fast.py with the same
-> `solve()` signature. It must pass `EIKONAL_IMPL=my_fast pytest test_eikonal.py`,
-> and `python bench.py --impl my_fast --sizes 21 41 61` must show max |ΔT|
-> below 1e-6. Run both with shell_exec and cwd set to that folder — no
-> `cd` in the command. Explain what you changed and why it is faster.
-
-Answer each card yourself, and read it: the agent may write only
-`my_fast.py`. Answer **n** to a write to `test_eikonal.py` or `bench.py` —
-they are the acceptance check — and **never answer `a` on `file_write`**:
-`a` lets every later write through without a card, and on the dry run a
-small model under autopilot replaced both files with stubs and then
-reported success.
-
-Then run the acceptance check **yourself**, starting with the guard:
-
-```text
-!git status --short docs/tutorial/tasks/eikonal
-!EIKONAL_IMPL=my_fast .venv/bin/python -m pytest -q docs/tutorial/tasks/eikonal/test_eikonal.py
-!.venv/bin/python docs/tutorial/tasks/eikonal/bench.py --impl my_fast --sizes 21 41
-```
-
-The guard must list only `?? docs/tutorial/tasks/eikonal/my_fast.py` (a
-new file); a line with ` M` means a tracked file was changed — undo it
-with `!git restore <that file>` before you trust the tests
-(`!git diff --stat docs/tutorial/tasks/eikonal` shows how much changed).
-
-**On 3B/7B:** do not expect a passing solver — on `qwen2.5:7b` all five
-attempts failed. Watch the facilitator's recorded run, or take the answer
-key as your `my_fast.py` and spend the time on the cards and the rule
-below:
+**On 3B or 7B, copy the NumPy answer key now or watch the facilitator's
+recorded run instead of starting the free-form implementation task.** All five
+tested `qwen2.5:7b` attempts failed. To copy the solver:
 
 ```text
 !cp docs/tutorial/tasks/eikonal/answer_key/eikonal_numpy_diag.py docs/tutorial/tasks/eikonal/my_fast.py
 ```
 
-(`eikonal_numba.py` is the faster key; it needs numba.)
+`answer_key/eikonal_numba.py` is faster but requires numba. After copying,
+continue with **Run the acceptance check yourself**. Spend the remaining lab
+time reviewing the approval decisions and permission rules below; the recorded
+run also shows those approval cards in action.
 
-Tired of approving the tests every time? One line in your **user** rule
-file `~/.config/r4/permissions.json` pre-approves them (optional):
+**On 14B or larger, keep the implementation exercise below.**
+
+### Ask for an implementation (14B or larger)
+
+1. Run `/code on`.
+2. Send this prompt:
+
+   > Work in docs/tutorial/tasks/eikonal. eikonal_slow.py is correct but too
+   > slow for a regional 3-D grid. Write the file my_fast.py with the same
+   > `solve()` signature. It must pass `EIKONAL_IMPL=my_fast pytest test_eikonal.py`,
+   > and `python bench.py --impl my_fast --sizes 21 41 61` must show max |ΔT|
+   > below 1e-6. Run both with shell_exec and cwd set to that folder — no
+   > `cd` in the command. Explain what you changed and why it is faster.
+
+3. Read and respond to each approval card yourself:
+
+   - permit writes only to `my_fast.py`;
+   - answer **n** to writes to `test_eikonal.py` or `bench.py` because they
+     are the acceptance check;
+   - **never answer `a` on `file_write`**: that approves every later write
+     without a card. In the dry run, a small model under autopilot replaced
+     both acceptance files with stubs and reported success.
+
+Do not use `/code test` here; it runs the whole project's tests, not one file.
+
+### Run the acceptance check yourself
+
+1. Check that only the intended new file changed:
+
+   ```text
+   !git status --short docs/tutorial/tasks/eikonal
+   ```
+
+   **Expected result:** only
+   `?? docs/tutorial/tasks/eikonal/my_fast.py`.
+
+2. If a line contains ` M`, inspect the scope and restore that tracked file
+   before trusting the tests:
+
+   ```text
+   !git diff --stat docs/tutorial/tasks/eikonal
+   !git restore <that file>
+   ```
+
+3. Run the tests:
+
+   ```text
+   !EIKONAL_IMPL=my_fast .venv/bin/python -m pytest -q docs/tutorial/tasks/eikonal/test_eikonal.py
+   ```
+
+   **Expected result:** all tests pass.
+
+4. Run the quick benchmark:
+
+   ```text
+   !.venv/bin/python docs/tutorial/tasks/eikonal/bench.py --impl my_fast --sizes 21 41
+   ```
+
+   **Expected result:** max |ΔT| is below 1e-6, as required by the full
+   `--sizes 21 41 61` check in the agent prompt.
+
+If a larger-model implementation also stalls, use the same NumPy answer key
+or recorded run, then repeat the acceptance checks yourself.
+
+### Optional: pre-approve only the test commands
+
+Add this line to your **user** rule file `~/.config/r4/permissions.json`:
 
 ```json
 {"allow": ["shell_exec(prefix:EIKONAL_IMPL=my_fast pytest)", "shell_exec(prefix:python bench.py)"]}
 ```
 
-A prefix rule matches only when the command **starts** with that text, and
-only for **one simple command**: `cd … && pytest`, `python -m pytest`,
-`pytest x; touch y`, pipes, `$( … )`, backticks and redirections still
-ask — that is why the prompt tells the agent to pass `cwd` instead of `cd`.
-When a rule did not match, the card says so (`allow rule … did not match
-…`). The rule covers the **agent's** `shell_exec` calls, not your own `!`
-lines (those never ask). It also assumes the activated venv: `python` and
-`pytest` in the agent's command are the `.venv` ones only if you started
-`r4` after `source .venv/bin/activate`.
+A prefix rule matches only a command that starts with the listed text and is
+one simple command. These still ask: `cd … && pytest`, `python -m pytest`,
+`pytest x; touch y`, pipes, `$( … )`, backticks, and redirections. This is why
+the prompt specifies `cwd` instead of `cd`. A card reports
+`allow rule … did not match …` when no rule applies.
 
-A checked-in `.r4/permissions.json` in a repository can only ask or deny,
-never allow (handbook 04, §11).
+- Rules cover the agent's `shell_exec` calls, not your `!` commands, which
+  never ask.
+- Bare `python` and `pytest` use `.venv` only if you started `r4` after
+  `source .venv/bin/activate`.
+- A checked-in `.r4/permissions.json` can ask or deny, never allow (handbook
+  04, §11).
 
-(`/code test` runs the whole project's tests, not one file — do not use it
-here.) Measured on a workstation (one solve of the real event's grid, 2 km
-spacing, 31 × 174 × 234 = 1.26 M nodes):
+### Compare the measured speed-ups
+
+Workstation results for one real-event solve at 2 km spacing
+(31 × 174 × 234 = 1.26 M nodes):
 
 | Solver | One solve | Speed-up |
 |---|---|---|
@@ -330,139 +431,143 @@ spacing, 31 × 174 × 234 = 1.26 M nodes):
 | NumPy, diagonal planes | 1.40 s | ≈ 10× |
 | Numba (same loops, compiled) | 0.24 s | ≈ 60× |
 
-On a 1 km grid (9.9 M nodes): pure Python 117 s, Numba 1.5 s. Try the 1 km
-grid in the terminal pane — it can run long — and hand the output to the
-agent:
+On a 1 km grid (9.9 M nodes), pure Python took 117 s and Numba 1.5 s
+(≈ 75×). Your laptop may be slower, but the ratios should be similar.
 
-1. `/term`, then click the pane.
-2. Run (one line):
+Check the agent's explanation against the implementation:
+
+- Numba preserves the algorithm and update order, so the answer is identical.
+- NumPy uses diagonal planes i + j + k = const: nodes on one plane are
+  independent within a sweep. This ordering also suits GPUs.
+- If the agent changes update order differently, max |ΔT| is the check that
+  should catch a changed answer.
+
+### Optional: run the 1 km real-event grid
+
+1. Open `/term` and click the pane.
+2. Run this as one line:
 
    ```bash
    .venv/bin/python docs/tutorial/tasks/eikonal/japan_event.py --impl my_fast --h 1.0 --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
    ```
 
-3. Click the chat column, then `/term share`.
+3. Click the chat column and run `/term share` to give the output to the
+   agent.
 
-Your laptop will be slower than the workstation, but the ratios are
-similar.
+## Lab 1.4 — Build and test your inference environment (15 min; D–E stretch; slides 37–40)
 
-What to look for in the agent's explanation: Numba keeps the algorithm and
-the update order, so the answer is identical. NumPy needs a different
-order — all nodes on a plane i + j + k = const are independent within a
-sweep — which is also how the method runs on a GPU. If the agent changes
-the update order in another way, the max |ΔT| line is what catches it.
+**Goal:** measure what changes when the agent can retrieve project knowledge,
+then optionally add an instruction, a skill, and an MCP tool.
 
-## Lab 1.4 — your own inference environment (15 min, D–E as a stretch; slides 37–40)
+**You need:** the five-file knowledge pack. For D, use the picks from Lab 1.1
+or the synthetic fallback.
 
-The knowledge pack (`docs/tutorial/data/knowledge-pack/en/`, Japanese in
-`…/ja/`) describes an **invented observatory**, the Kinki Regional Seismic
-Observatory (KRSO): its reference model KRSO-1D v2, its pick-quality rules
-(PQ-1, PQ-3, PQ-5, PQ-7), its review notes and its report format RR-2 — plus one textbook
-primer (file 05). No model can know files 01–04, so the effect of RAG is
-easy to see.
+The knowledge pack is at `docs/tutorial/data/knowledge-pack/en/` (Japanese:
+`…/ja/`). It describes the **invented** Kinki Regional Seismic Observatory
+(KRSO): KRSO-1D v2, pick-quality rules PQ-1, PQ-3, PQ-5, and PQ-7, review
+notes, report format RR-2, and a textbook primer (file 05). Files 01–04 are
+invented, so a model cannot already know them.
 
-The question used throughout:
+Use this question throughout:
 
 > Which reference model, Moho depth and mantle velocity do we use for a Kii
 > Channel event, and when is a pick rejected?
 
-Correct answer (only in the pack): **KRSO-1D v2** (rule RM-1), **Moho at
-28 km**, **mantle 7.9 km/s**; a pick is rejected when its **|residual|
-exceeds 2.5 s** (rule PQ-3). Sources: `01-reference-model-krso-1d-v2.md`
-and `02-pick-quality-protocol.md`.
+**Expected answer:** **KRSO-1D v2** (RM-1), **Moho at 28 km**, **mantle
+7.9 km/s**; reject a pick when **|residual| exceeds 2.5 s** (PQ-3). Sources:
+`01-reference-model-krso-1d-v2.md` and `02-pick-quality-protocol.md`.
 
-### A — ask first, with no knowledge
+### A — Measure the answer without project knowledge
 
-Do this **before** step B, so nothing is in the index yet. Ask the question
-in chat, then type `/cost` (turns, prompt and completion tokens) and
-`/context`. Write the result in the table under C.
+Do this **before B**, while the index is empty.
 
-Optional, the model alone (no retrieval, no tools) — do it after the chat
-arm, because `!` output also reaches the model:
+1. Ask the question in ordinary chat.
+2. Run `/cost` and `/context`.
+3. Record correctness, turns, tokens, and citations in the table in C.
+
+Optional model-only arm (no retrieval or tools): run this **after** the chat
+arm because `!` output also reaches the model:
 
 ```text
 !r4 chat "Which reference model, Moho depth and mantle velocity do we use for a Kii Channel event, and when is a pick rejected?"
 ```
 
-### B — build the RAG
+### B — Ingest the knowledge pack
 
-Ingest the whole folder yourself, as a human action (no approval card, no
-proposal):
+Choose exactly one ingestion route. To try the agent-proposal alternative,
+skip the direct upload in steps 1–2 and use **Optional alternative to B — let
+the agent propose ingestion** below **before C**. Then return to step 3 to
+verify the index and graph status before continuing to C. Do not ingest the
+pack twice.
 
-```text
-!r4 rag bulk-upload docs/tutorial/data/knowledge-pack/en --project default
-```
+1. For the direct route, upload the whole folder yourself. This human action
+   needs neither an approval card nor a proposal:
 
-(`r4 knowledge bulk-upload` is the same command; `/rag upload <file>` takes
-one file at a time.) If every file fails with `500`, your stack still runs
-the server code from before the fix of 2026-11-23 (the facilitator says
-whether it does); ingest into the knowledge graph instead — same
-documents, about 80 s for the five:
+   ```text
+   !r4 rag bulk-upload docs/tutorial/data/knowledge-pack/en --project default
+   ```
 
-```text
-!r4 knowledge graph-ingest default --file docs/tutorial/data/knowledge-pack/en --project default
-```
+   `r4 knowledge bulk-upload` is equivalent. `/rag upload <file>` uploads one
+   file at a time.
 
-Then:
+2. If every file fails with `500`, the stack is running server code from
+   before the 2026-11-23 fix; check with the facilitator. Ingest into the
+   knowledge graph instead (the same five documents, about 80 s):
 
-```text
-/rag docs               # the five documents, once indexed
-/knowledge              # status card
-```
+   ```text
+   !r4 knowledge graph-ingest default --file docs/tutorial/data/knowledge-pack/en --project default
+   ```
 
-Each document is split into passages, embedded with the stack's
-`e5-base-v2`, stored in the local pgvector, and the local chat model
-extracts a small knowledge graph. On a CPU laptop this takes minutes —
-start it first and watch the Activity tray (**F9**).
+3. Verify the index and graph status:
 
-*Stretch — let the agent do it.* An agent may not change the knowledge
-graph on its own: UMRS refuses an agent's ingest (`409 proposal_required`)
-unless you approved a graph-extension proposal first. Ask *"Use
-knowledge_graph_propose to propose indexing the files in
-docs/tutorial/data/knowledge-pack/en into this project's knowledge graph
-(RAG), and ingest them once I approve."* (naming the tool keeps a small
-model from wandering off into project setup) and watch the sequence in the
-trace (**Ctrl+O**):
+   ```text
+   /rag docs               # the five documents, once indexed
+   /knowledge              # status card
+   ```
 
-1. `knowledge_graph_propose` — the agent states which graph, why, and
-   which files; nothing changes yet;
-2. you answer the proposal (approve);
-3. `knowledge_graph_decide` — the agent records your decision;
-4. `knowledge_ingest` with the `proposal_id` — the ingest runs.
+Each document is split into passages, embedded in the selected embedding
+space, stored in local pgvector, and processed by the local chat model to
+extract a small knowledge graph. On a CPU laptop this takes minutes; start it
+early and watch **F9**.
 
-Expect two or three approval cards. A small local model (3B–7B) often loses
-the thread across these four rounds; if it stalls, use the `bulk-upload`
-line above.
+Without `STANDALONE_MULTILINGUAL=1`, the default embedder is `e5-base-v2`.
+For Japanese retrieval, the pre-work's `STANDALONE_MULTILINGUAL=1` stages
+`intfloat/multilingual-e5-base` in the separate **me5b** space. If you migrated
+an existing e5 stack, re-ingest the Japanese documents into me5b; existing e5
+vectors are not converted. If Japanese results are unstable, ingest the
+English pack (`…/en`) and ask in English as a diagnostic check.
 
-### C — effect check: off vs on
+### C — Compare retrieval off and on
 
-Ask the two halves of the question as two `/rag` lines:
+1. Ask the two halves separately so each query matches one source file:
 
-```text
-/rag Which reference model, Moho depth and mantle velocity do we use for a Kii Channel event?
-/rag When is a pick rejected?
-/knowledge Moho depth reference model Kii Channel
-```
+   ```text
+   /rag Which reference model, Moho depth and mantle velocity do we use for a Kii Channel event?
+   /rag When is a pick rejected?
+   /knowledge Moho depth reference model Kii Channel
+   ```
 
-Why two lines: `/rag` answers only when the passages it retrieved cover
-the question well enough, and abstains otherwise rather than guess. The
-two halves live in two files (the reference model in file 01, the
-rejection rule in file 02). Since the server fix of 2026-11-23 the whole
-question can be answered too (on the re-check both halves came back with
-`[n]` citations), but the two lines stay the reliable path: each half
-matches one file, so each answer cites one clear source, and a smaller
-retrieval or another wording of the whole question can still abstain
-(the first dry run did: lexical coverage 0.42 below the 0.5 gate).
-`/knowledge` shows the retrieved snippets. Then switch on retrieval for
-every chat turn of this session:
+   `/rag` answers only when retrieved passages cover the question well enough;
+   otherwise it abstains rather than guesses. The model information is in file
+   01 and the rejection rule in file 02. Since the 2026-11-23 server fix, the
+   whole question can also return both halves with `[n]` citations, but the
+   two-query path is more reliable. A different wording or smaller retrieval
+   can still abstain; the first dry run had lexical coverage 0.42, below the
+   0.5 gate. `/knowledge` displays the retrieved snippets.
 
-```text
-/rag router on
-```
+2. Enable retrieval for every chat turn in this session:
 
-Ask the whole question in chat again, then `/cost` and `/context` (its
-`retrieval` row is no longer 0). `/rag router off` switches it off again,
-`/rag router default` goes back to the default.
+   ```text
+   /rag router on
+   ```
+
+3. Ask the whole question in ordinary chat again.
+4. Run `/cost` and `/context`.
+
+   **Expected result:** the `retrieval` row in `/context` is no longer 0, and
+   the answer covers both the model and the rejection rule.
+
+5. Record all four arms:
 
 | Arm | How | Correct? | Turns | Tokens | Cites a source? |
 |---|---|---|---|---|---|
@@ -471,218 +576,320 @@ Ask the whole question in chat again, then `/cost` and `/context` (its
 | On — RAG answer | the two `/rag` lines | | — | — | |
 | On — agent | `/rag router on`, chat, `/cost` | | | | |
 
-Notes: the router (`off` by default; `R4_RAG_ROUTER` sets the default,
-`/rag router` overrides it for the session) controls whether retrieved
-passages are put into the turn before the model answers. With it off, the agent can still search on its own (its
-`search_docs` tool) — that is why the "off" arm is taken **before** the
-documents are ingested. Open the cited source and find the sentence: a RAG
-answer is only as good as the passage it cites. In the router-on chat
-arm, check that the answer got both halves (model, rejection rule).
+`/rag router off` disables session routing; `/rag router default` restores the
+configured default. The default is `off`, controlled by `R4_RAG_ROUTER`.
+With routing off, the agent can still retrieve explicitly with `search_docs`,
+which is why the off-arm measurement must happen before ingest.
 
-### D — an instruction rule and a skill
+Open each cited source and find the supporting sentence. A RAG answer is only
+as reliable as the passage it cites.
 
-Instructions: walking up from the folder you start it in, `r4` loads each
-of `R4.md`, `AGENTS.md`, `agent.md`, `AGENT.md`, `CLAUDE.md` and
-`OPENCODE.md` it finds (the nearest copy of each name), at most 4,000
-characters per file and 8,000 in total, and reads them again at every
-turn. **The repository folder already has its own `R4.md`, `AGENTS.md` and
-`CLAUDE.md`** (notes for the platform's developers), so they are already in
-every prompt. In the public clone they come to about 4,500 characters
-(`R4.md` about 2,450, `AGENTS.md` about 1,850, `CLAUDE.md` about 230, measured
-2026-11-23), which leaves about 3,500 of the 8,000 total and about 1,500
-inside `R4.md`'s own 4,000 — plenty for one rule. (A clone of the private
-development repository has longer `AGENTS.md` and `CLAUDE.md`, about 7,300
-characters in all: still room for a one-line rule, not for more.) You do not
-have to trust these numbers: the `instructions` row of `/context` lists
-each file loaded with its size. Add your rule to that `R4.md`; do not let
-the agent overwrite it. Ask the agent:
+### Optional alternative to B — let the agent propose ingestion
 
-> Add this one rule at the end of R4.md in the repository folder (create
-> the file if it is missing): "Always name the reference model and its
-> version, and the pick source with its citation."
+On a fresh run, replace B's direct upload with this procedure **before
+continuing to C**. Do not repeat it if you already ingested the pack. An agent
+cannot change the knowledge graph on its own: UMRS rejects its ingest with
+`409 proposal_required` until you approve a graph-extension proposal.
 
-Skill: copy the prepared skill into the project's skill folder.
+1. Ask: “Use knowledge_graph_propose to propose indexing the files in
+   docs/tutorial/data/knowledge-pack/en into this project's knowledge graph
+   (RAG), and ingest them once I approve.” Naming the tool helps a small model
+   avoid unrelated project setup.
+2. Watch the sequence with **Ctrl+O**:
+
+   1. `knowledge_graph_propose`: states the graph, reason, and files; nothing
+      changes.
+   2. You approve the proposal.
+   3. `knowledge_graph_decide`: records your decision.
+   4. `knowledge_ingest` with the `proposal_id`: performs the ingest.
+
+3. Expect two or three approval cards. If a 3B–7B model loses the sequence,
+   use the direct `bulk-upload` command in B.
+
+### D — Stretch: add an instruction rule and a skill
+
+#### Add the reporting rule
+
+At startup, `r4` walks upward from its launch folder and loads the nearest copy
+of each of `R4.md`, `AGENTS.md`, `agent.md`, `AGENT.md`, `CLAUDE.md`, and
+`OPENCODE.md`, up to 4,000 characters per file and 8,000 total. It rereads them
+every turn.
+
+The repository already contains `R4.md`, `AGENTS.md`, and `CLAUDE.md` for
+platform developers. On 2026-11-23, the public clone contained about 4,500
+characters (`R4.md` about 2,450, `AGENTS.md` about 1,850, `CLAUDE.md` about
+230), leaving about 3,500 of the total budget and 1,500 in `R4.md`. A private
+development clone had about 7,300 in all: room for one line, not more. Use the
+`instructions` row in `/context` for the actual files and sizes.
+
+1. Ask the agent to append, not overwrite, one rule:
+
+   > Add this one rule at the end of R4.md in the repository folder (create
+   > the file if it is missing): "Always name the reference model and its
+   > version, and the pick source with its citation."
+
+2. Run `/context` and confirm that the `R4.md` instruction size increased. The
+   rule applies from the next turn.
+
+#### Install and test the report skill
+
+1. Copy the prepared skill into the project skill folder:
+
+   ```text
+   !mkdir -p .r4/skills && cp -r docs/tutorial/data/skills/residual-report .r4/skills/
+   ```
+
+2. Restart the console with `/quit`, **Ctrl+Q**, then `r4`. Skills are scanned
+   only at session start.
+3. Run `/skills`. If necessary, enable it with `/skills on residual-report`.
+4. Ask:
+
+   > Write the residual report for the Kii Channel event in
+   > docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03: compute it with
+   > python_exec and save it with file_write as residual_report.md.
+
+   Naming both tools ensures that their families are included on a 32k window.
+   Without the Lab 1.1 picks, replace the path with
+   `docs/tutorial/tasks/eikonal/data/synthetic-kii` and label the report
+   synthetic.
+
+5. Verify that the skill is active:
+
+   - `/skills` marks an active skill with **●** and always works.
+   - Newer consoles may print `✦ skill on: residual-report (keyword …)` and
+     include it in `⚙ … tools offered … · skills: …`. The 2026-11-23 re-check
+     saw no notice, so `/skills` may be the only proof.
+   - If it is inactive, include “residual” in the request or run
+     `/skills on residual-report`.
+   - If the agent answers without Python, check `/context` for the
+     `python_exec` schema. A 7B model may ignore parts of the skill procedure
+     even when active.
+
+6. Check the report:
+
+   - **For either data set:** it names KRSO-1D v2, keeps RR-2's required
+     header, table, summary, figure, and reproducibility line in order, and
+     applies the PQ rules. PQ-5 is a phase-label review; apply PQ-3's
+     |residual| > 2.5 s rejection separately.
+   - **Real ISC data:** it cites the ISC Bulletin with the DOI from Lab 1.1.
+     Station **JKS** is labelled Pn at 132 km. PQ-5 accepts Pn only beyond
+     140 km, so the report must flag JKS for review.
+   - **Synthetic data:** it labels event **SYNTH-KII-01** and the pick source
+     as synthetic, generated by `make_synthetic_picks.py`; it does not
+     attribute the event or picks to ISC. It flags **S11**, labelled Pn at
+     about 110 km, for PQ-5 review. **S12–S14 are also below 140 km** (about
+     112, 129, and 134 km), so all three need the same review.
+   - A small model's report needs checking against this list even when the
+     skill ran.
+
+There is no custom slash-command feature; package repeatable work as a skill.
+
+#### Understand skill activation
+
+The skill uses whole-word keywords from `x-r4-keywords` in its `SKILL.md`:
+`residual`, `travel time`, `pick`, `Pn`, `Moho`, and others, plus Japanese
+残差, 走時, and モホ. Thus 「自分の読み取りの残差レポートを書いて」 also
+activates it.
+
+- Generic words such as `pick`, `model`, `reference`, and `platform` count
+  only with another keyword from the same skill (`GENERIC_KEYWORDS` in
+  `r4/src/r4/companion/skills.py`).
+- “the travel time of each pick” activates it through `travel time`; “Which
+  model should I pick?” activates nothing. Two generic words from one skill
+  together activate it and produce `keywords "model" + "registry"`.
+- `python_exec` does not count as `python`. A generic word joined by `_` is
+  not a word, so `fetch_isc_picks.py` supplies no `pick`. Other keywords can
+  still match inside filenames: `residual_report.py` activates the skill.
+
+### E — Stretch: register and call one MCP tool
+
+Hatch packages and starts MCP servers. Its runtime runs on your machine; UMRS
+in a container must be able to reach it. This recipe was verified on
+2026-10-09 (`deploy/standalone/README.md`, §MCP).
+
+1. Open `/term`, click the pane, and run:
+
+   ```bash
+   export HATCH_REGISTRY_URL="$PWD/mcp-servers/hatch-registry"
+   export R4_HATCH_BIND_HOST=0.0.0.0
+   export R4_HATCH_ADVERTISE_HOST=host.containers.internal
+   r4 mcp hatch install platform-tools
+   r4 mcp hatch connect platform-tools
+   r4 mcp list -t
+   ```
+
+2. Click the chat column and run `/mcp` or `/mcp tools`.
+
+   **Expected result:** the platform tools are listed as
+   `mcp.<server>.<tool>`.
+
+Listening beyond loopback is safe in this recipe because every call requires a
+random per-runtime token registered with UMRS. A server listed only in local
+`mcp.json` is invisible to the agent until registered through UMRS, using this
+recipe or its toggle in `/mcp`. Console `/mcp register` prints only a hint; the
+CLI form is `r4 mcp register <name> --url <url>`.
+
+3. Restart the console with `/quit`, **Ctrl+Q**, then `r4`; MCP tools load at
+   session start.
+4. Ask:
+
+   > Which models are available on the platform? Call the MCP tool
+   > mcp.hatch-platform-tools.list_models.
+
+5. Inspect **Ctrl+O**.
+
+   **Expected result:** a call to
+   `mcp.hatch-platform-tools.list_models`. Hatch registers package
+   `platform-tools` as server `hatch-platform-tools`; its tools follow the same
+   approval ladder as built-ins. The answer names the model served by the
+   stand-alone stack because its model registry is empty.
+
+   - If the trace shows built-in `list_models`, repeat the request with the
+     full MCP name. Merely saying “use the platform-tools server” led a 7B
+     model to call the built-in, with no MCP call or MCP taint.
+   - A call through generic `mcp_invoke` with
+     `tool_name=mcp.hatch-platform-tools.list_models` is equivalent. Since
+     2026-11-23, R4 strips the `mcp.<server>.` prefix; earlier UMRS returned
+     `404 Tool not found`.
+   - MCP output is tainted for the fence: a later call that copies from it
+     asks for approval.
+
+## Lab 1.5 — Compare predictions with the earthquake (7 min, slide 41)
+
+**Goal:** compare your solver using global **ak135** (also used by the ISC) and
+the invented observatory model **KRSO-1D v2**.
+
+**You need:** `my_fast.py` from Lab 1.3 and the Lab 1.1 data or synthetic
+fallback.
+
+### Run both velocity models
+
+1. Open `/term` and click the pane.
+2. From the repository root, run:
+
+   ```bash
+   .venv/bin/python docs/tutorial/tasks/eikonal/japan_event.py --impl my_fast --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 --model ak135
+   .venv/bin/python docs/tutorial/tasks/eikonal/japan_event.py --impl my_fast --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 --model krso
+   ```
+
+   `--impl my_fast` finds your file because the script's folder is on the
+   import path. Without `--impl`, the script uses the slow reference: the same
+   answer, much slower.
+
+3. Click the chat column and run `/term share 20`.
+
+For a short run, this console alternative also works:
 
 ```text
-!mkdir -p .r4/skills && cp -r docs/tutorial/data/skills/residual-report .r4/skills/
+/code run docs/tutorial/tasks/eikonal/japan_event.py --timeout 120 -- --impl my_fast --data … --model ak135
 ```
 
-Restart the console (`/quit`, **Ctrl+Q**, then `r4`): skills are scanned
-only when a session starts (the `R4.md` rule already applies from the next turn). `/skills`
-lists the skill (`/skills on residual-report` if it is off); `/context`
-shows `R4.md` a little larger on its `instructions` row. Ask: *"Write the
-residual report for the Kii Channel event in
-docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03: compute it with
-python_exec and save it with file_write as residual_report.md."* (The
-skill lists `python_exec` and `file_write`, but on a 32k window the request
-carries only the tool families the message names, so the prompt names
-both.) The report reads
-the picks you downloaded in Lab 1.1; without them, name
-`docs/tutorial/tasks/eikonal/data/synthetic-kii` instead (and call the
-report synthetic). Two places show that the skill is on: the console's
-notice `✦ skill on: residual-report (keyword …)`, printed in the turn
-where a keyword switched it on (the line `⚙ … tools offered … · skills: …`
-also names the skills on for that turn), and `/skills`, which marks an
-active skill with **●**. `/skills` always works; on a stack from before the
-notice was added (the re-check of 2026-11-23 saw no notice at all),
-`/skills` is the only proof. If `residual-report` is not marked, the
-keywords did not match: say "residual" in the request, or
-`/skills on residual-report`. If the agent
-answers without running Python, check `/context`: `python_exec` must be
-among the tool schemas sent. A 7B model often ignores parts of the skill's
-procedure even when it is on — compare the report with the checklist
-below.
+`/code run` defaults to 60 s and takes `--timeout N` **before** `--`; after
+`--`, the option goes to the script. It displays `running (up to N+10 s)`
+(130 s for 120, 70 s by default), holds chat until completion, and prints
+output only at the end. Use `/term` when you want to watch progress.
 
-Check the report: does it name KRSO-1D v2, cite the ISC Bulletin, and apply
-the PQ rules? A good check: station **JKS** is labelled Pn at 132 km, but
-rule PQ-5 accepts Pn only beyond 140 km, so the report should flag JKS for
-review. There is no custom slash-command feature; a skill is how you
-package a repeatable task.
+Both `/code run` and `python_exec` use the activated venv. If you see
+`No module named numba` or `matplotlib`, another Python ran: `/quit`, activate
+`.venv`, and start `r4` again.
 
-The skill is switched on by keywords in your message (whole words, listed
-as `x-r4-keywords` in its `SKILL.md`: `residual`, `travel time`, `pick`,
-`Pn`, `Moho` …). It also has Japanese keywords — 残差, 走時, モホ — so a
-Japanese request such as 「自分の読み取りの残差レポートを書いて」 activates it
-too. An everyday word such as `pick`, `model`, `reference` or `platform`
-(R4's generic-word list, `GENERIC_KEYWORDS` in `r4/src/r4/companion/skills.py`)
-counts only together with another keyword of the same skill: "the travel
-time of each pick" turns `residual-report` on (`keyword "travel time"`),
-"Which model should I pick?" turns on no skill, and two everyday words of one
-skill together do (the notice names both: `keywords "model" + "registry"`).
-A tool name such as `python_exec` does not count as `python`, and an
-everyday word joined by `_` is no word (`fetch_isc_picks.py` holds no
-`pick`), but a skill's other keywords still count inside a file name:
-`residual_report.py` turns `residual-report` on (2026-11-23).
+### Check outputs and residuals
 
-### E — register one MCP tool
+Each run writes `residuals.csv` and `comparison.png` to its own git-ignored
+folder, `docs/tutorial/tasks/eikonal/local-run/<data folder>-<model>/`, and
+prints the path. The second model does not overwrite the first. Use
+`--out <folder>` to choose another destination. Residual = observed −
+predicted, so a negative value means the wave arrived early.
 
-The stand-alone recipe (verified 2026-10-09, `deploy/standalone/README.md`
-§MCP). The Hatch runtime runs on your machine; UMRS (in a container) must be
-able to reach it. Open `/term`, click the pane, and run:
-
-```bash
-export HATCH_REGISTRY_URL="$PWD/mcp-servers/hatch-registry"
-export R4_HATCH_BIND_HOST=0.0.0.0
-export R4_HATCH_ADVERTISE_HOST=host.containers.internal
-r4 mcp hatch install platform-tools
-r4 mcp hatch connect platform-tools
-r4 mcp list -t
-```
-
-Click the chat column; back in the console, `/mcp` (overlay) or
-`/mcp tools` lists the tools.
-Listening beyond loopback is safe here: the runtime requires a random
-per-runtime token on every call, which it registers with UMRS. (Hatch is
-R4's mechanism that packages and starts MCP servers.) The agent
-sees the tools as `mcp.<server>.<tool>`. A server listed only in a local
-`mcp.json` is **not visible to the agent until it is registered** through
-UMRS — by the Hatch recipe above, or by its toggle in the `/mcp` pane. (The
-console's `/mcp register` only prints a hint; the CLI form is
-`r4 mcp register <name> --url <url>`.)
-
-Now let the agent call one. Restart the console (`/quit`, **Ctrl+Q**, then
-`r4`): a
-session loads its MCP tools when it starts. Ask: *"Which models are
-available on the platform? Call the MCP tool
-mcp.hatch-platform-tools.list_models."* The trace (**Ctrl+O**) should show
-a call of `mcp.hatch-platform-tools.list_models` (`mcp.<server>.<tool>`;
-Hatch registers the package `platform-tools` as the server
-`hatch-platform-tools`; the MCP tools are first-class tools of the agent,
-under the same approval ladder as the built-in ones). Name the full tool:
-R4 also has a **built-in** tool called plain `list_models`, and on the
-re-check of 2026-11-23 a 7B model asked only to "use the platform-tools
-server" called that one — no MCP call, no MCP taint. If the trace shows
-plain `list_models`, ask again with the full name. A small model may
-instead go through the generic `mcp_invoke` with
-`tool_name=mcp.hatch-platform-tools.list_models`; that is the same MCP
-call (R4 strips the `mcp.<server>.` prefix since 2026-11-23; before, UMRS
-answered `404 Tool not found`). The
-answer should name the stack's chat model (on a stand-alone stack the model
-registry is empty, so the tool lists the models the stack serves). The
-result counts as MCP output for the taint fence: a later call that copies
-from it asks you.
-
-## Lab 1.5 — compare with the real earthquake (7 min, slide 41)
-
-Your fast solver now predicts the arrival time at every station. Run it
-with two velocity models — the global **ak135** (which the ISC also uses)
-and the observatory's **KRSO-1D v2** from the knowledge pack. Run them in
-the terminal pane (`/term`, click the pane), from the repository folder:
-
-```bash
-.venv/bin/python docs/tutorial/tasks/eikonal/japan_event.py --impl my_fast --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 --model ak135
-.venv/bin/python docs/tutorial/tasks/eikonal/japan_event.py --impl my_fast --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 --model krso
-```
-
-then click the chat column and `/term share 20`. The script's own folder
-is on the import path, so `--impl my_fast` finds your `my_fast.py`; without
-`--impl` the slow reference is used: same answer, much slower. With a fast
-solver each run takes seconds, so
-`/code run docs/tutorial/tasks/eikonal/japan_event.py --timeout 120 -- --impl my_fast --data … --model ak135`
-also works. `/code run` stops a run after 60 s unless `--timeout N` gives
-it more; write `--timeout` **before** the `--` (after it, the option goes
-to the script). While it runs, the console shows `running (up to N+10 s)`
-(130 s for `--timeout 120`, 70 s for the default),
-holds your chat messages until it ends, and prints the output only then —
-so a run you want to watch belongs in `/term`.
-
-`/code run` and the agent's `python_exec` use the activated venv: start
-`r4` after `source .venv/bin/activate` (top of this page). `No module named
-numba` (or `matplotlib`) means some other Python ran — `/quit`, activate,
-start `r4` again.
-
-Each run writes `residuals.csv` and `comparison.png` into its own folder,
-`docs/tutorial/tasks/eikonal/local-run/<data folder>-<model>/` (ignored by
-version control; the script prints the path), so the second model does not
-overwrite the first. `--out <folder>` picks another folder. Residual =
-observed − predicted; negative means the wave came early.
-
-Expected (2 km grid, 25 stations):
+**Expected real-data results (2 km grid, 25 stations):**
 
 | Model | Mean residual | RMS |
 |---|---|---|
 | ak135 | −1.12 s | 1.32 s |
 | KRSO-1D v2 | +0.04 s | 0.46 s |
 
-With ak135 the script also prints how your residuals compare with the
-ISC's own ak135 residuals (column `isc_residual_s`): they track station by
-station, with a mean offset of −0.36 s that halves to −0.18 s on a 1 km grid
-(`--h 1.0`, the Lab 1.3 terminal run). That is a first-order scheme
-converging with grid spacing — your solver validated against an
-independent one, on real data.
+With ak135, the script also compares your residuals with the ISC's own ak135
+residuals (`isc_residual_s`). They track station by station. The mean offset is
+−0.36 s at 2 km and −0.18 s with `--h 1.0`: it halves with grid spacing, as
+expected for this first-order scheme. This validates your solver against an
+independent one using real data.
 
-Synthetic fallback: `--data docs/tutorial/tasks/eikonal/data/synthetic-kii`
-(results in `local-run/synthetic-kii-<model>/`; the reference files in the
-data folder stay as they are) gives ak135 −1.21 s / RMS 1.38 s; with `--model krso --h 1.0` (the model
-that made the data) −0.13 s / 0.17 s — not zero even with the true model.
-There is no ISC column, so the comparison line is not printed.
+For the synthetic fallback, replace the data argument with
+`--data docs/tutorial/tasks/eikonal/data/synthetic-kii`. Results go to
+`local-run/synthetic-kii-<model>/`; tracked reference files stay unchanged.
 
-Then ask the agent: *"Explain residuals.csv. Which phase is early against
-ak135, by how much, and what does that suggest about the crust?"*
+| Synthetic run | Mean residual | RMS |
+|---|---|---|
+| ak135, 2 km | −1.21 s | 1.38 s |
+| `--model krso --h 1.0` (the model that generated the data) | −0.13 s | 0.17 s |
 
-**Answer key:** Pn (beyond ~130 km) is the most negative, about 1.4 s
-early on average; Pb about 1 s early; Pg about on time (+0.09 s). Waves
-that travel along and below the Moho arrive early, so the crust here is
-thinner than ak135's 35 km (best searched models: Moho ~26 km).
+The true-model residual is not zero. In synthetic `residuals.csv`, the
+`isc_residual_s` column exists but every cell is empty, so the script prints no
+ISC comparison line. Do not apply the real ISC comparison or its offset to the
+synthetic run.
 
-Each run also prints the mean residual per phase —
-with ak135 `per phase: Pg +0.09 s (3) · Pb -1.00 s (6) · Pn -1.39 s (16)`
-(mean residual and number of picks), with KRSO-1D v2
-`Pg +0.27 s (3) · Pb -0.09 s (6) · Pn +0.05 s (16)`. **On 3B/7B**, paste
-that line into the prompt instead of the table: *"Against ak135 the mean
-residuals are: per phase: Pg +0.09 s (3) · Pb -1.00 s (6) · Pn -1.39 s
-(16). Which phase has the most negative mean, and by how much? Pn travels
-just below the Moho: if it is early, is the crust thinner or thicker than
-ak135's 35 km?"* Given the raw rows, `qwen2.5:7b` did not group them by
-phase and blamed Pg for the whole −1.12 s; given the line with the open
-question "which phase is early", it named Pn in only 1 of 3 runs (the
-others said Pb, or Pg at +0.09 s) — re-checks of 2026-11-23. Check its
-answer against the key: interpreting is still your job. The
-invented KRSO-1D v2 happens to fit this real event almost as well as the
-best of 162 searched models (RMS 0.44 s) — but one event with 25 picks
-cannot pin down the Moho: depth trades off against velocity (Part 2).
+### Interpret the phase residuals
 
-### Keep the session (slide 42)
+#### Real ISC picks only
+
+Use this block only with the downloaded real ISC picks. These means and this
+interpretation do not describe the synthetic event.
+
+1. **On 3B/7B, start by pasting the computed line instead of raw CSV rows:**
+
+   > Against ak135 the mean residuals are: per phase: Pg +0.09 s (3) · Pb -1.00 s (6) · Pn -1.39 s
+   > (16). Which phase has the most negative mean, and by how much? Pn travels
+   > just below the Moho: if it is early, is the crust thinner or thicker than
+   > ak135's 35 km?
+
+   **On 14B or larger, you can instead ask the free-form question:**
+
+   > Explain residuals.csv. Which phase is early against ak135, by how much,
+   > and what does that suggest about the crust?
+
+2. Check the answer against the measured means:
+
+   ```text
+   ak135:      per phase: Pg +0.09 s (3) · Pb -1.00 s (6) · Pn -1.39 s (16)
+   KRSO-1D v2:           Pg +0.27 s (3) · Pb -0.09 s (6) · Pn +0.05 s (16)
+   ```
+
+   Counts in parentheses are pick counts.
+
+   **Expected interpretation:** Pn beyond about 130 km is earliest, by about
+   1.4 s on average; Pb is about 1 s early; Pg is nearly on time (+0.09 s).
+   Waves travelling along and below the Moho arrive early, suggesting crust
+   thinner than ak135's 35 km. The best searched models put the Moho near
+   26 km.
+
+   Even with per-phase means, check a small model's answer: in the
+   2026-11-23 re-checks it often grouped raw rows incorrectly or selected the
+   wrong phase. Scientific interpretation remains your job.
+
+The invented KRSO-1D v2 happens to fit this real event almost as well as the
+best of 162 searched models (RMS 0.44 s). One event with 25 picks cannot
+determine the Moho uniquely: depth trades off against velocity (Part 2).
+
+#### Synthetic data only
+
+Do not paste the real ISC means above. Paste and use the phase line printed by
+**your own synthetic ak135 run**. With the unchanged tracked synthetic data,
+the reference line is:
+
+```text
+per phase: Pg -0.31 s (8) · Pb -0.55 s (2) · Pn -1.64 s (20)
+```
+
+Ask the phase-mean question with your own line, for example:
+
+> Against ak135 the mean residuals for my synthetic event are: `<paste your own
+> per-phase line>`. Which phase has the most negative mean, and by how much? Pn
+> travels just below the Moho: in this synthetic experiment, if it is early, is
+> the synthetic crust thinner or thicker than ak135's 35 km?
+
+## Keep the session and its outputs (slide 42)
+
+Run the console commands you need:
 
 ```text
 /export kii-session.md         # the whole session as Markdown (bare /export previews)
@@ -691,31 +898,61 @@ cannot pin down the Moho: depth trades off against velocity (Part 2).
 /sessions export               # writes r4-session-<id8>.md
 ```
 
-*Outside the console* (fallback): `r4 -p "…"` runs one prompt headless,
-prints the final answer and saves the session. It runs in chat mode:
-read-only tools run, and a call that would ask is refused (nobody can
-answer there) with a hint on stderr. `r4 --yolo -p "…"` runs the prompt in
-autopilot instead — it prints `mode: autopilot (--yolo): …` on stderr,
-approves the asks itself and audits them; deny rules still hold and
-deletions are refused. Use `--yolo` only where you would accept every
-change unseen (see Lab 1.3).
+Answers can vary between runs. Keep the acceptance check with the session:
+the same data, prompt, and model let you rerun it, and the export records the
+agent's actions step by step.
 
-Answers can vary between runs, so keep the acceptance check with the
-session: same data + same prompt + same model lets you rerun it, and the
-export records what the agent did, step by step.
+**You keep:** `kii-session.md`, `my_fast.py`, `travel_times.png` (when the
+reference script created it), `comparison.png`, and `residuals.csv` under
+`docs/tutorial/tasks/eikonal/local-run/`; plus the RAG index, `R4.md` rule,
+`residual-report` skill, and MCP tool. Downloaded ISC data stay on your laptop
+and are git-ignored. Keep the ISC citation with anything you share.
 
-**You keep:** `kii-session.md`, `my_fast.py`, and `travel_times.png`
-(when the reference script drew it), `comparison.png` and `residuals.csv`
-(under `docs/tutorial/tasks/eikonal/local-run/`), and your knowledge pack (the RAG
-index, `R4.md`, the `residual-report` skill, the MCP tool). The downloaded
-ISC data stay on your laptop (git ignores them); keep the citation with
-anything you share.
+### Optional: run one prompt outside the console
 
-## Good practice — four parts of a science prompt (slide 42)
+`r4 -p "…"` runs headless in chat mode, prints the final answer, and saves the
+session. Read-only tools run; anything needing approval is refused with a hint
+on stderr because nobody can respond.
 
-Data · goal · constraints · **acceptance check**. Example: *"Using the ISC
-picks in docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 (cite the
-ISC Bulletin), compute observed − predicted P residuals against ak135 with
-my_fast on a 2 km grid; do not edit the picks. Acceptance: our residuals
-track the isc_residual_s column station by station, mean difference within
-0.5 s."*
+`r4 --yolo -p "…"` uses autopilot, prints `mode: autopilot (--yolo): …` on
+stderr, approves and audits requests itself, still honors deny rules, and
+refuses deletions. Use `--yolo` only where you would accept every change unseen
+(see Lab 1.3).
+
+## Write science prompts with four parts (slide 42)
+
+Include **data, goal, constraints, and acceptance check**. For example:
+
+> Using the ISC picks in docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03 (cite the
+> ISC Bulletin), compute observed − predicted P residuals against ak135 with
+> my_fast on a 2 km grid; do not edit the picks. Acceptance: our residuals
+> track the isc_residual_s column station by station, mean difference within
+> 0.5 s.
+
+## Optional background
+
+For the model/agent harness and the taint-fence details, read
+[04-background-model-agent-harness.md](04-background-model-agent-harness.md).
+
+## Console quick reference
+
+| To… | In the console |
+|---|---|
+| Check the connection | `/source` → `standalone`; `/health` |
+| See settings, skills, and MCP tools | **Ctrl+P** → “Open pane: Settings”. `/settings` does not open it; F7 is unbound. |
+| Choose the chat model | `/models`; `/models default <name>` saves it |
+| Download another model | `/term`, then `deploy/standalone/standalone.sh model pull <name> && deploy/standalone/standalone.sh model register <name>`; register replaces the one chat model |
+| See every tool call | **Ctrl+O**; **F9** opens Activity (Agent / Tools / Events) |
+| Respond to approval | **y** once; **a** for the session; **n** refuses but leaves the tool available. Always-ask tools do not offer **a**. **Shift+Tab** cycles chat → plan → autopilot. |
+| Allow web access | `/web` (off / allowlist / public), filtering `web_fetch` and `web_search` only unless `/sandbox on` |
+| Use coding mode | `/code on`; `/code run <file> --timeout N -- <args>` (repository cwd; 60 s default; timeout before `--`; output at completion, so use `/term` to watch) |
+| Run a short shell command | `!<command>` in a workspace login shell; output also goes to the model. Call `.venv/bin/python`, not bare `python`. |
+| Run long or interactive output | `/term`, then click the pane. It takes every key; click chat to return. `/term share [N]` gives the agent the last N lines. |
+| Use knowledge/RAG | `!r4 rag bulk-upload <folder> --project default`; `/rag upload <file>`; `/acquisition [off|extend <graph>]`; `/rag docs`; `/rag <question>`; `/knowledge <query>` (bare: status); `/rag router on` (`off`, `default`) |
+| Inspect tokens and context | `/cost` for session turn and token totals; `/context` for the window, working budget, and last-request composition |
+| Run one headless prompt | `r4 -p "…"` uses chat mode and refuses approval-requiring calls; `r4 --yolo -p "…"` uses autopilot, reports that on stderr, honors deny rules, and refuses deletions |
+| Inspect skills and MCP | `/skills`, `/skills on <name>`; `/mcp`, `/mcp tools` |
+| Edit saved permission rules | `/settings rules`, or `~/.config/r4/permissions.json` (Lab 1.3) |
+| Use workflows (Part 2) | `/workflow …`; `/work` (Alt+W: graph) |
+| Keep or undo work | `/export <file>.md` (bare: preview); `/retry`; `/rewind` (or Esc Esc on an empty prompt); `/sessions export [id]` |
+| Leave or restart | `/quit`, then **Ctrl+Q** to confirm (or Ctrl+Q twice within 3 s), then `r4` in the same terminal |

@@ -33,14 +33,22 @@ COMMENTS = {
     "# shell; output reaches the agent": "# シェル。出力はエージェントにも渡る",
     "# send last 40 shell lines to agent": "# シェルの直近 40 行をエージェントに送る",
     "# mode: chat → plan → autopilot": "# モード切替：chat → plan → autopilot",
-    "# web_fetch / web_search only": "# web_fetch・web_search だけが対象",
+    "# OS sandbox OFF default: web_fetch/web_search only": (
+        "# OS サンドボックスは既定でオフ：web_fetch / web_search だけが対象"
+    ),
+    "# same /web choice gates shell/Python": "# 同じ /web の選択をシェル / Python にも適用",
+    "# ISC: public or allowlist www.isc.ac.uk": (
+        "# ISC：public を選ぶか www.isc.ac.uk を allowlist に追加"
+    ),
     "# in the console": "# コンソールで",
     "# re-send the last prompt": "# 直前の依頼を再送",
     "# tokens so far in this session": "# このセッションのトークン合計",
     "# BEFORE step B, in a fresh session": "# 手順 B の前に、新しいセッションで",
-    "# ask the agent (it ingests a whole folder):": "# エージェントに頼む（フォルダごと取り込む）：",
+    "# human — run the CLI directly for the whole folder:": (
+        "# 人が CLI を直接実行（フォルダ全体）："
+    ),
     "# wait until the pack is listed": "# パックが一覧に出るまで待つ",
-    "# then start r4 again": "# そのあと r4 を再起動",
+    "# restart the console": "# コンソールを再起動",
     "# listed, off until you write “residual”": "# 一覧に出る。依頼に「残差」と書くまで無効",
     "# a shell pane inside the console, then:": "# コンソール内のシェルペインを開き、続けて：",
     "# back in chat: what the agent can call": "# チャットに戻り、呼べるツールを確認",
@@ -66,6 +74,7 @@ COMMENTS = {
     "# watch it (Alt+W: graph)": "# 進行を表示（Alt+W：グラフ表示）",
     "# attempts": "# 試行の履歴",
     "# activity pane": "# アクティビティペイン",
+    "# continuous output": "# 継続出力を表示",
     "# steps.py": "# steps.py",
     "# both parents": "# 両方の親ステップの出力キー",
     "# keep only search_low in my-seismic-wf/workflow.json": (

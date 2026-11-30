@@ -1,344 +1,250 @@
 # Facilitator guide — Opening, Part 1, Part 2
 
-Dated 2026-10-29, revised 2026-11-23 (after the live dry run on the 7B tier
-and its fixes, and the re-check that added the reference scripts) · R4 + UMRS tutorial · EN ([日本語](../ja/03-facilitator-guide.md))
+Dated 2026-10-29; documentation revised 2026-12-01 · R4 + UMRS tutorial · EN ([日本語](../ja/03-facilitator-guide.md))
 
-Timings, preparation, expected answers and the failures you will see.
-Speaker notes in the deck carry the per-slide talk track. The subject thread
-is seismic first arrivals (replaced the typhoon case on 2026-10-27); full
-answer key: `docs/tutorial/data/README.md`; task notes:
-`docs/tutorial/tasks/eikonal/README.md`.
+The core dry run and its client/workflow fixes extend through **2026-11-23**. The multilingual image and offline Japanese smoke test were separately verified on **2026-11-30**. The December documentation revision adds operational corrections; it does not claim another full Parts 1–2 walk-through after 2026-11-23.
 
-**The labs are driven from the console** (the R4 TUI started with `r4`):
-native slash command where one exists, otherwise a chat request to the
-agent, otherwise the in-console shell (`!<command>` for short output,
-`/term` + `/term share` for long or interactive output). A plain terminal is
-used only for `./r4-local up/status/doctor`. Attendees have a cheat sheet
-at the top of `01-part1-labs.md`.
+**Outcome:** scientists complete the labs, can see what the model, agent, and harness each do, and leave with reproducible outputs. This runbook covers preparation, timing, checkpoints, and recovery. Use slide speaker notes for the talk track, `docs/tutorial/data/README.md` for the full answer key, and `docs/tutorial/tasks/eikonal/README.md` for task notes. The seismic first-arrival case replaced the typhoon case on 2026-10-27.
 
-**Which code your stack runs (say it once, at the start).** The handbook
-describes the code after the dry-run fixes of 2026-11-23 (ledger 365; umrs
-`cf437b53`). The client side — the console, `/rag router`, `/context`,
-`/code run --timeout`, `r4 -p` modes, prefix rules, workflow names, `watch`
-— comes with `git pull` and `uv sync --all-packages --extra client
---inexact && make tui-deps`. The server side — knowledge upload, re-running
-a workflow version, the step graph, step error texts, no requeue of a
-failed run — runs from the stand-alone image. The **published image carries
-these fixes since its re-pin on 2026-11-23** (built from r4 `ab208fda`, umrs
-`cf437b53`; `deploy/standalone/compose.yaml` pins it by digest), so a
-`git pull` and `./r4-local up` pick it up. On the quickstart's dev profile
-the stack mounts the checkout's `umrs/src` over the image, so the image must
-be recent enough for that source: on an older local image the `rag`
-container can restart in a loop. A stack that kept an older local build
-(`ai4s-standalone-umrs:latest`) rebuilds it with `STANDALONE_BUILD=1
-./r4-local up`, which since 2026-11-23 really rebuilds. Symptoms of an old server: `rag
-bulk-upload` returns `500` (Lab 1.4 B has the `graph-ingest` fallback), the
-second run of an unchanged workflow version fails, and a failed run is
-retried several times.
+Attendees work in the R4 console (`r4`): use a slash command, then a chat request, then `!<command>` for short shell output or `/term` + `/term share` for long/interactive output. A plain terminal is used for the documented `./r4-local` lifecycle/check commands (`up`, `status`, `doctor`, `check --tutorial`, and `down`) and the handbook's console-free fallbacks, not only startup and diagnostics. The attendee [console quick reference](01-part1-labs.md#console-quick-reference) is at the **end** of Part 1.
 
-**What to expect from a 7B model.** On `qwen2.5:7b` (the 16 GB tier) the
-harness works and is visible — cards, trace, `/context`, retrieval, rules,
-MCP — but the model fails most free-form agent tasks: the ISC download
-failed 5 of 5 (invented file id, a confident "0 stations"), Lab 1.3
-produced no passing solver and claimed success, Lab 1.2 used the first pick
-as origin time, and the residual-report procedure was ignored. On the
-re-check the same day it still failed wherever it had to compute from the
-data: the farthest station (2 of 2 wrong), the Lab 1.2 plot (a success
-claim with no PNG, then path and syntax loops), the per-phase residuals of
-Lab 1.5 (all of −1.12 s blamed on Pg). The handbook's **7B prompts** name
-the script or tool, and where a computation is needed they have the agent
-run a reference script that **prints the answer** and relay that line:
-`fetch_isc_picks.py` (count and farthest station), `plot_travel_times.py`
-(largest Pb, smallest Pn, crossover), `japan_event.py` (per-phase mean
-residuals). Attendees can run the same scripts with `!`; Lab 1.3's
-fallback is `answer_key/eikonal_numpy_diag.py`. Lab 1.4 D–E has no
-fallback. On every tier the tutorial runs a 32,768-token window, so R4
-sends only the tool families a message names (*python* for `python_exec`,
-*file* for `file_write`/`file_edit`, *shell* for `shell_exec`); the
-handbook's prompts name them. When an attendee's own prompt gets an answer
-without the tool it needed, `/context` shows the tool schemas sent; restart
-with `R4_TOOL_SELECTION_STRATEGY=passthrough r4` to send them all (slower,
-less history fits). Say this before Lab 1.1 so nobody thinks their laptop is broken,
-and have the recorded demos ready. The 3B tier and the larger tiers were
-not run in the dry run.
+## Before the session
 
-## Before the event
+### Complete the minimum preparation
 
-- [ ] Send `00-prework.md` (the attendee environment announcement) about
-      two weeks ahead, with the bracketed fields filled.
-- [ ] Rehearse the whole of Parts 1–2 **in the console** on a **fresh**
-      machine of each supported OS class (plan §7: two rehearsals, one with
-      a fresh user). Check that the console (bun or `r4 tui install`) starts
-      on each.
-- [ ] **Test the live ISC download from the venue network** (same Wi-Fi,
-      same day of week if possible). In the console, after `/web`:
-      `!.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03`
-      must end with `25 stations within 2.5°; farthest JHT at 268 km`. If the network blocks or throttles
-      `www.isc.ac.uk`, plan for the synthetic fallback (`data/synthetic-kii`)
-      and say so at the start of Lab 1.1.
-- [ ] Record every demo (guided task, Lab 1.3, Lab 1.4 A–E, Lab 1.5, Lab 2.2
-      run) as a fallback for slow venue networks or slow laptop models.
-- [ ] Generate the failure-clinic bundles:
-      `!.venv/bin/python docs/tutorial/workflows/make_fault_set.py` → `docs/tutorial/workflows/faults/f1…f4`
-      (workflow names `seismic-f1-bad-entrypoint` …, version `1.0.0`
-      inherited from `seismic-wf`). Regenerate them after any change to
-      `seismic-wf/workflow.json`: bundles generated before 2026-11-23
-      carry `"version": "1.0"`, which the current server refuses.
-- [ ] Choose the shared skill repository for Lab 2.4
-      (`!r4 skill github install <owner>/<repo>/skills/<name>`) and test the
-      install.
-- [ ] Fill the event line on slide 1, the support channel on the closing
-      slide (53), and insert the official FugakuNext slides (official
-      RIKEN / R-CCS material only). **Inserting
-      slides shifts every slide number** in the lecture cut (slide 55), in the
-      Timings table below and in the speaker notes ("slides 12–31",
-      "slide 42"): rebuild the deck and copy the new numbers into the table.
-- [ ] Offline mirror (USB / local registry) of the container images, the
-      model, `docs/tutorial/`, and Python wheels for **matplotlib, pandas and
-      numba** (numba is the one most likely to fail on a venue network or an
-      unusual platform). The mirror carries the **synthetic** fallback only:
-      no ISC data — the repository keeps no copy (maintainer decision
-      2026-10-27), so neither does the mirror.
-- [ ] Rehearse Lab 1.4 E's agent call of an MCP tool on the current code:
-      the trace should show `mcp.hatch-platform-tools.list_models` (Hatch
-      registers `platform-tools` as the server `hatch-platform-tools`;
-      first-class MCP tools passed the skill limit only after the
-      2026-11-23 fix). The prompt names the full tool: asked only to "use
-      the platform-tools server", a 7B model called R4's **built-in**
-      `list_models` on the re-check — no MCP call, no MCP taint. The answer
-      should name the stack's served chat model.
-- [ ] Where rehearsal sessions go: console, headless (`r4 -p`) and bridge
-      sessions are written under the r4 config home —
-      `$XDG_CONFIG_HOME/r4/companion/` (`sessions.db`, `progress/`),
-      `~/.config/r4/companion/` when `XDG_CONFIG_HOME` is unset;
-      `R4_COMPANION_DB` overrides the database path. Rehearse with a
-      scratch `XDG_CONFIG_HOME` to keep them out of your own config. On a
-      client from before the fix of this path (the re-check of 2026-11-23),
-      headless and bridge sessions went to the real `~/.config/r4` even
-      with a scratch `XDG_CONFIG_HOME`: archive those after the rehearsal.
-- [ ] Lab 1.3 in rehearsal: expect asks for `cd … && pytest` and
-      `python -m pytest` even with the allow rules (a prefix rule covers
-      one simple command that starts with its text; the card names the rule
-      that did not match). Check that the guard
-      `!git status --short docs/tutorial/tasks/eikonal` lists only
-      `my_fast.py`.
-- [ ] On the `llama3.2:3b` and `qwen3:30b` tiers, check in rehearsal that
-      `/context` shows a **32,768**-token window. Since 2026-10-30 R4 budgets
-      the window Ollama actually serves (`r4/src/r4/companion/ollama_window.py`,
-      used by `context_budget.context_window_for`) instead of the 131,072 in
-      its name table; if `/context` shows anything else, report it.
-- [ ] Lab 1.4 D: the repository folder already has a tracked `R4.md` (a
-      developer briefing), `AGENTS.md` and `CLAUDE.md`, and `r4` loads all
-      three. In the public clone attendees use (`R-CCS-HPBD/r4`, whose
-      `AGENTS.md`/`CLAUDE.md` are the short export overlays,
-      `scripts/public_export/public-overlay/`) that is about 4,500 of the
-      8,000-character budget (`R4.md` 2,440 of its own 4,000, `AGENTS.md`
-      1,845, `CLAUDE.md` 230; measured 2026-11-23); in the private
-      development checkout it is about 7,300 (`AGENTS.md` 3,920, `CLAUDE.md`
-      928), which leaves room for one short rule only (the dry run loaded
-      7,605 characters, 7,681 with the rule). Re-measure after each public
-      export; `/context` shows each loaded file and its size. Attendees append their rule to
-      `R4.md`; check in rehearsal that the agent does not overwrite it
-      (alternative: a lab subfolder or a tutorial-specific `R4.md`).
-- [ ] Rehearse on the **re-pinned** stand-alone image (plan W3, re-pinned
-      2026-11-23 to umrs `cf437b53`). The image pinned before (umrs
-      `cdb047a8`, 2026-11-06) predates workflow versions (ADR-113), so it
-      neither refuses `"1.0"` nor an un-bumped re-upload: a rehearsal on it
-      would hide the Part 2 bump steps. `docker images` / `podman images`
-      should not list an old `ai4s-standalone-umrs:latest` in use.
+- [ ] About two weeks ahead, send [pre-work](00-prework.md) with its bracketed fields filled. Follow the kit's [hand-off schedule](../kit/README.md#follow-the-hand-off-schedule)—T−28, T−24, T−17, T−15, T−5, and T−3 are the synchronization points; the kit holds the detailed owners and actions.
+- [ ] Fill the support/contact and deadline placeholders (`<CONTACT>`, `<REPLY_BY>`, `<REPORT_BY>`, and `<REVIEW_BY>` where used). Prepare **both** `<SUPPORT_OR_CONTACT_URL>` and `<SURVEY_URL>`, test them, and make them available at the opening. Put the support link and closing survey link on slide 53 or in the closing handout if the deck is awaiting synchronization.
+- [ ] Fill slide 1's event line. Insert official FugakuNext slides using official RIKEN / R-CCS material only. **Deck synchronization is a preparation gate:** after inserting slides or changing shared commands/timings, rebuild and check the decks, update every shifted number in the timings below, the lecture cut on slide 55, and speaker notes such as “slides 12–31” and “slide 42”. Until the deck editor synchronizes a discrepancy, the attendee handbook and this guide's commands are authoritative; record the discrepancy rather than improvising a third version.
+- [ ] Prepare a USB/local-registry mirror with the container images, model, `docs/tutorial/`, and wheels for matplotlib, pandas, and numba; numba is the most likely to fail on a venue network or unusual platform. Include `data/synthetic-kii`, but no ISC data; the repository keeps none (maintainer decision, 2026-10-27).
+- [ ] Record the guided task, Lab 1.3, Lab 1.4 A–E, Lab 1.5, and the Lab 2.2 run for a slow network or model.
+- [ ] Choose and test the Lab 2.4 shared skill repository: `!r4 skill github install <owner>/<repo>/skills/<name>`.
+- [ ] On one fresh machine per OS class offered, rehearse all of Parts 1–2 in the console. Plan §7 requires two rehearsals, one with a fresh user. Confirm the console starts through bun or `r4 tui install`; without either it falls back to a line interface without panes.
+- [ ] Rehearse on the stand-alone image re-pinned on 2026-11-23 to r4 `ab208fda` and umrs `cf437b53` (`deploy/standalone/compose.yaml` pins the digest). Check `docker images` / `podman images`: do not use the older `ai4s-standalone-umrs:latest` (umrs `cdb047a8`), which hides Part 2 workflow-version failures. Only for an intentional rebuild of an old local image, run `STANDALONE_BUILD=1 STANDALONE_ENGINE=<docker|podman> STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up`.
+- [ ] Update the client with `git pull` and `uv sync --all-packages --extra client --inexact && make tui-deps`; then run `git pull` and `STANDALONE_ENGINE=<docker|podman> STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up` to obtain the published server image. Reuse that full profile on every restart. The dev profile mounts `umrs/src` over the image, so an old image can leave `rag` restarting. Old-server symptoms are `rag bulk-upload` returning `500`, a second run of an unchanged workflow version failing, and failed runs being retried.
 
-## Timings
+### Test the venue and critical labs
 
-| Block | Full course (Part 1: minutes from its start) | Hyogo 1.5 h lecture (2026-12-03), minutes |
+1. On the venue Wi-Fi, on the same weekday if possible, configure `/web`, then run:
+   ```console
+   !.venv/bin/python docs/tutorial/tasks/eikonal/fetch_isc_picks.py --event 621611300 --out docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
+   ```
+   Require `25 stations within 2.5°; farthest JHT at 268 km`. If `www.isc.ac.uk` is blocked or throttled, announce the `data/synthetic-kii` fallback at the start of Lab 1.1.
+2. Generate the failure-clinic bundles after any `seismic-wf/workflow.json` change:
+   ```console
+   !.venv/bin/python docs/tutorial/workflows/make_fault_set.py
+   ```
+   Output is `docs/tutorial/workflows/faults/f1…f4`, with names such as `seismic-f1-bad-entrypoint` and version `1.0.0` inherited from `seismic-wf`. Regenerate bundles made before 2026-11-23 if they contain `"version": "1.0"`; the current server refuses it.
+3. Rehearse Lab 1.3. Expect approval prompts for `cd … && pytest` and `python -m pytest` even with allow rules: a prefix rule matches only one simple command starting with its text, and the card names the unmatched rule. Check that `!git status --short docs/tutorial/tasks/eikonal` lists only `my_fast.py`.
+4. Rehearse Lab 1.4 D on the attendees' public clone (`R-CCS-HPBD/r4`). `R4.md`, `AGENTS.md`, and `CLAUDE.md` are loaded together. On 2026-11-23 the public overlays (`scripts/public_export/public-overlay/`) used about 4,500 of 8,000 characters (`R4.md` 2,440 of 4,000; `AGENTS.md` 1,845; `CLAUDE.md` 230); the private checkout used about 7,300 (`AGENTS.md` 3,920; `CLAUDE.md` 928), leaving room for one short rule (7,605 loaded; 7,681 with it). Re-measure after every public export with `/context`. Have attendees append—not overwrite—the rule in `R4.md`, or use a lab subfolder/tutorial-specific `R4.md`.
+5. Rehearse Lab 1.4 E on current code. The trace must show `mcp.hatch-platform-tools.list_models` and the answer must name the stack's served chat model. Hatch registers `platform-tools` as `hatch-platform-tools`; first-class MCP tools passed the skill limit only after the 2026-11-23 fix. Name the full tool in the prompt: asked only to use `platform-tools`, the 7B model called R4's built-in `list_models`, with no MCP call or MCP taint.
+6. Rehearse f3 on the running stand-alone stack: only the server enforces its timeout.
+7. On `llama3.2:3b` and `qwen3:30b`, require `/context` to show a 32,768-token window; report any other value. Since 2026-10-30, `r4/src/r4/companion/ollama_window.py` (via `context_budget.context_window_for`) budgets Ollama's actual window, not the name table's 131,072.
+8. Use a scratch `XDG_CONFIG_HOME` for rehearsal sessions. Console, headless (`r4 -p`), and bridge sessions go under `$XDG_CONFIG_HOME/r4/companion/` (`sessions.db`, `progress/`), or `~/.config/r4/companion/` when unset; `R4_COMPANION_DB` overrides the database path. Before the 2026-11-23 path fix, headless and bridge sessions still used the real `~/.config/r4`; archive those after rehearsal.
+
+## During the session
+
+### Brief the room before Lab 1.1
+
+1. Run the read-only `./r4-local check --tutorial` and have attendees check `/health`. Actively resolve every red/`FAIL` result before independent work: pair each attendee with a red result with a neighbor whose checks are green, and keep staff with that pair until there is a working path. Do not simply describe red checks and move on.
+2. Show the support/contact and survey links prepared above. State which code is running: the preparation commands supply the client and re-pinned server; the core dry run and client/workflow fixes are from 2026-11-23 (ledger 365; umrs `cf437b53`), with the multilingual startup addition verified separately on 2026-11-30.
+3. Explain the 7B limit so attendees do not blame their laptops. On `qwen2.5:7b` (16 GB), cards, traces, `/context`, retrieval, rules, and MCP worked, but free-form tasks failed: ISC download 5/5 (invented file id; confident “0 stations”); no passing Lab 1.3 solver despite a success claim; the first pick used as origin time; ignored residual-report steps. Re-check failures included farthest station 2/2 wrong, no Lab 1.2 PNG despite success claims followed by path/syntax loops, and all −1.12 s of Lab 1.5 attributed to Pg.
+4. For 3B/7B, name the script/tool in prompts, use reference scripts that print the answer, and have the agent relay that line: `fetch_isc_picks.py` (count/farthest station), `plot_travel_times.py` (largest Pb/smallest Pn/crossover), and `japan_event.py` (per-phase mean residuals). Attendees may run them with `!`. Give Lab 1.3 attendees `answer_key/eikonal_numpy_diag.py`. Lab 1.4 D–E has no fallback; keep recordings ready.
+5. Explain tool selection: every tier uses a 32,768-token window, so R4 sends only tool families named by the message (*python* → `python_exec`, *file* → `file_write`/`file_edit`, *shell* → `shell_exec`). If an attendee's prompt omits the needed tool, inspect `/context`; restart with `R4_TOOL_SELECTION_STRATEGY=passthrough r4` to send all schemas, accepting slower responses and less retained history. The 3B and larger tiers were not dry-run.
+
+### Apply the general Lab 1.4 and script-run sequence
+
+For every full-course pair, preserve this Lab 1.4 order:
+
+1. Start with a fresh session and a project that does not already contain the observatory pack. Complete **A and its `/cost` / `/context` measurements before any ingest**; this is the clean retrieval-off and cost arm.
+2. Immediately after A, start B's direct folder ingest, using `knowledge-pack/en` in the English course. CPU graph extraction takes minutes, so start it early and monitor F9 rather than waiting until C to begin.
+3. Wait until `/rag docs` shows all five indexed documents. Run the two reliable `/rag` queries and inspect their citations before `/rag router on`; then repeat the ordinary-chat question and collect the on-arm `/cost` / `/context` values.
+4. Do not enable the router early on an empty project. An empty-project lookup marks the project as empty for the next **60 seconds**. After ingestion, toggle `/rag router off` → `/rag router on` to clear that session state immediately, or let the 60-second TTL expire. This is cached routing state, not a solver or model failure.
+
+For all courses, `/code run <file> --timeout N -- <args>` runs from the repository folder. Its default timeout is **60 s**, it waits up to **N + 10 s** and displays that wait (`running (up to 130 s)` for 120; 70 s by default). Put `--timeout N` **before `--`**; afterward it goes to the script. Live verification on 2026-11-23: `--timeout 150` completed an 84.7 s run and the default killed cleanly. Chat waits and output appears only at the end. Use `/term` when attendees need watched output: the 1 km grid, Lab 1.5 with a slow solver, and Part 2 `run_local.py`.
+
+### Follow the run of show
+
+| Block | Full course (minutes from the start of that Part) | Hyogo 1.5 h / 90 min lecture (2026-12-03), minutes |
 |---|---|---|
 | Opening (slides 1–7) | 30 min | 0–10 (slides 1–6) |
-| Part 1: agentic work; model, agent, harness (slides 8–9) | 0–8 | — (folded into the next block) |
-| Part 1: three ways to run an agent + boundary check (slide 10) | 8–15 | — |
-| Part 1: the whole picture — the harness map (slide 11) | 15–20 | 10–45 (slides 9, 11–31) |
-| Part 1: under the hood (model, agent loop, harness, skills, MCP, knowledge; slides 12–31) | 20–55 | (in 10–45) |
+| Agentic work; model, agent, harness (slides 8–9) | 0–8 | — (folded into next block) |
+| Three ways to run an agent + boundary check (slide 10) | 8–15 | — |
+| Harness map (slide 11) | 15–20 | 10–45 (slides 9, 11–31) |
+| Under the hood: model, agent loop, harness, skills, MCP, knowledge (slides 12–31) | 20–55 | in 10–45 |
 | Lab 1.1 guided task (slides 32–33) | 55–65 | 45–60 live demo, slides 32–34 (download, trace, travel-time curve) |
-| Lab 1.2 own task (slide 34) | 65–75 | (in 45–60) |
-| Lab 1.3 agentic coding (slides 35–36) | 75–90 | — (show the measured numbers, slides 35–36) |
-| Lab 1.4 inference environment, A–C (D–E stretch; slides 37–40) | 90–105 | 60–80 live demo, slides 37–39 + Lab 1.5 slide 41 |
-| Lab 1.5 compare (slide 41) | 105–112 | (in 60–80) |
+| Lab 1.2 own task (slide 34) | 65–75 | in 45–60 |
+| Lab 1.3 agentic coding (slides 35–36) | 75–90 | — (show measured numbers, slides 35–36) |
+| Lab 1.4 inference environment A–C; D–E stretch (slides 37–40) | 90–105 | 60–80 live demo, slides 37–39 + Lab 1.5 slide 41 |
+| Lab 1.5 compare (slide 41) | 105–112 | in 60–80 |
 | Good practice 112–116 + quiz 116–120 (slides 42–43) | 112–120 | 80–85 (slides 42–43) |
 | Q&A / bridge to Part 2 (slide 44) | — | 85–90 (slide 44) |
-| Part 2 (slides 44–51) | 3 h | — |
+| Part 2: concepts | 0–20 | — |
+| Part 2: Lab 2.1 (slide 47) | 20–50 | — |
+| Part 2: Lab 2.2 (slide 48) | 50–70 | — |
+| Part 2: break | 70–80 | — |
+| Part 2: Lab 2.3 (slide 49) | 80–120 | — |
+| Part 2: Lab 2.4 (slide 50) | 120–150 | — |
+| Part 2: Lab 2.5 (slide 51) | 150–170 | — |
+| Part 2: closing (slide 53) | 170–180 | — |
 
-The Hyogo minutes and slide numbers are also on the deck's last slide
-(55, the 1.5 h lecture cut); change both together. Skipped in the lecture
-cut: slides 7–8, 10, 40 and 45–54.
+- Full-course Part 1 is about 2 h. Its Labs 1.1–1.5 total **57 min**, and good practice plus quiz adds **8 min**: **65 min on slides 32–43**. Use slack in this order: install stragglers, Lab 1.4 D–E, RAG on/off repeat, optional slide 54 (external models and remote tool servers). Companion reading: `04-background-model-agent-harness.md`, with general versus R4-specific mechanisms tagged as on the slides.
+- Full-course Part 2 totals **180 min including the slide 53 closing**. Announce the 10-minute break from slide 48 (Lab 2.2), whose last line says so; there is no break slide.
+- The Hyogo minutes and slide numbers also appear on slide 55 (1.5 h lecture cut); change both together. Skip slides 7–8, 10, 40, and 45–54 in that cut.
 
-Part 1 in the full course is now **about 2 h** (it was 1.5 h before the
-"under the hood" block). Slack goes, in order, to install stragglers, Lab
-1.4 D–E, re-running the RAG on/off check, then the optional slide (54:
-when data leaves — external models and remote tool servers). Companion
-reading for the block: `04-background-model-agent-harness.md`; each of its
-mechanisms is tagged as a general agent-harness pattern or R4-specific, as
-on the slides.
+### Check each lab before advancing
 
-Part 2 has a 10-minute break at minutes 70–80 but no break slide: announce
-it from slide 48 (Lab 2.2), whose last line says so.
+Do not accept a verbal success claim in place of the artifact or check in this table:
 
-In the Hyogo demo, run the download first (it can be slow); while the
-knowledge pack indexes (minutes on CPU), show Lab 1.5 with a solver that is
-already fast:
-`/code run docs/tutorial/tasks/eikonal/japan_event.py --timeout 120 -- --impl answer_key.eikonal_numba --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03`
-(results go to `docs/tutorial/tasks/eikonal/local-run/kii-channel-2021-12-03-ak135/`).
+| Lab | Gate before the next block |
+|---|---|
+| 1.2 | The actual `travel_times.png` exists under `docs/tutorial/tasks/eikonal/local-run/<data folder>/`; open it or verify the file, not just the agent's message. |
+| 1.3 | `my_fast.py` is the attendee's only new/changed lab file; the eikonal tests pass; benchmark max \|ΔT\| < 1e-6. Both answer keys measured **0**. |
+| 2.1 | `my-seismic@1.0.0` exists; `search_low.json` has **82 scores (81 candidates + ak135)**; the bundle has no `__pycache__`; lint's only warning is `name_differs_from_folder`. |
+| 2.2 | The finished three-step run completes and `report.md` is downloaded. If a run is still red at the break, staff keep it open and preserve it for repair afterward. |
+| 2.3 | Versions **1.0.0 and 1.1.0** both exist, and `rank` receives both parent keys (`search_low.json`, `search_high.json`). |
+| 2.4 | The plot step uses stdlib + NumPy, reads the input bucket, and depends on `rank`; `travel_times.svg` is uploaded by the step and declared in `StepResult.output_keys`; version is **1.2.0**, local run + lint pass, and any repair is uploaded as **1.2.1**. |
+| 2.5 | The pair's assigned bundle, repaired as **1.0.1**, runs successfully. |
 
-**`/code run` limits.** It stops a run after 60 s unless `--timeout N` is
-given, written before the `--` (after it, the option goes to the script);
-the console then waits up to N + 10 s and shows that number (`running (up
-to 130 s)` for `--timeout 120`, 70 s for the default)
-(verified live: `--timeout 150` finished an 84.7 s run; the 60 s default
-kills cleanly). While it runs, chat messages wait for it, and the output
-appears only at the end. The handbook therefore keeps every run someone
-wants to watch (the 1 km grid, Lab 1.5 with a slow solver, `run_local.py`
-in Part 2) in `/term`.
+### Run the Hyogo demos
 
-## Expected answers
+1. **Facilitator:** start the ISC download first because it can be slow. While Lab 1.4 B indexes under the shared sequence above, show Lab 1.5 with the fast solver:
+   ```console
+   /code run docs/tutorial/tasks/eikonal/japan_event.py --timeout 120 -- --impl answer_key.eikonal_numba --data docs/tutorial/tasks/eikonal/data/kii-channel-2021-12-03
+   ```
+   Real-data results go to `docs/tutorial/tasks/eikonal/local-run/kii-channel-2021-12-03-ak135/`.
+2. If the venue is offline or ISC is unavailable, replace the **data**, not merely the story, with `synthetic-kii`, and always call the event and results synthetic:
+   ```console
+   /code run docs/tutorial/tasks/eikonal/japan_event.py --timeout 120 -- --impl answer_key.eikonal_numba --data docs/tutorial/tasks/eikonal/data/synthetic-kii --out docs/tutorial/tasks/eikonal/local-run/synthetic-kii-ak135
+   ```
+   Synthetic output goes to `docs/tutorial/tasks/eikonal/local-run/synthetic-kii-ak135/`. Keep the real-data and synthetic answer values below separate; never present real-pick measurements as the result of this synthetic run.
+3. When Numba is unavailable, replace `--impl answer_key.eikonal_numba` with `--impl answer_key.eikonal_numpy_diag` in either command. This solver fallback is independent of the real-versus-synthetic data choice.
 
-- **Lab 1.1:** 25 stations within 2.5°; farthest **JHT, ~268 km** (the
-  downloader's last line: `… 25 stations within 2.5°; farthest JHT at
-  268 km`). Picks:
-  Pg and Pb up to 128 km, Pn from 132 km (JKS). Synthetic: 30 stations,
-  farthest 275 km.
-- **Lab 1.2:** crossover **~130 km** (last Pb 128 km, first Pn 132 km);
-  `plot_travel_times.py` prints `largest Pb: JJS at 128 km · smallest Pn:
-  JKS at 132 km · crossover ≈ 130 km`. Synthetic: ~102–110 km (`… S10 at
-  102 km · … S11 at 110 km · crossover ≈ 106 km`). Stretch, our
-  arithmetic: the one-layer formula with h = 28 km, v2 = 7.9 km/s gives ≈ 195 km for v1 = 6.7 km/s and
-  ≈ 147 km for v1 = 5.9 km/s — longer than observed, because the formula
-  puts the source at the surface (this one is 16 km deep, closer to the
-  Moho) and has one crustal layer. The discussion matters more than the
-  number.
-- **Lab 1.3:** the acceptance commands pass; max |ΔT| = 0 for both answer
-  keys (`answer_key/eikonal_numba.py`, `answer_key/eikonal_numpy_diag.py`).
-  Workstation timings on the 1.26 M-node grid: pure Python 14.6 s, NumPy
-  1.40 s (≈ 10×), Numba 0.24 s (≈ 60×); 1 km grid 117 s vs 1.5 s (≈ 75×);
-  `bench.py --sizes 21 41 61`: Numba 56–62×.
-- **Lab 1.4 question:** **KRSO-1D v2** (RM-1), **Moho 28 km**, **mantle
-  7.9 km/s**, reject when **|residual| > 2.5 s** (PQ-3); files 01 and 02.
-  Without the pack a model can only guess a public model and a textbook
-  Moho. **Lab 1.4 D:** the report should name KRSO-1D v2, cite the ISC, and
-  flag **JKS** (Pn at 132 km, PQ-5 requires > 140 km) for review. With
-  KRSO-1D v2 no pick exceeds the PQ-3 limit (largest |residual| ≈ 1.2 s, JKN2,
-  in the 2026-10-27 run); 25 accepted stations > 8 (PQ-7).
-- **Lab 1.5 (2 km grid):** ak135 mean **−1.12 s**, RMS **1.32 s**; by
-  phase against ak135, Pn about **−1.4 s** (−1.39 s), Pb about −1.0 s —
-  `japan_event.py` prints `per phase: Pg +0.09 s (3) · Pb -1.00 s (6) ·
-  Pn -1.39 s (16)`, the line 3B/7B attendees paste into the prompt;
-  KRSO-1D v2 **+0.04 s / 0.46 s**. Ours − ISC's ak135 residual: −0.36 s at
-  2 km, −0.18 s at 1 km (ak135 at 1 km: −0.94 s / 1.14 s). Synthetic:
-  ak135 −1.21 s / 1.38 s (2 km); KRSO-1D v2 at 1 km −0.13 s / 0.17 s.
-- **Part 2 report (synthetic, 4 km grid, NumPy, 54 s locally):** ak135
-  RMS 1.48 s (mean −1.30 s), best 0.21 s (mean −0.01 s); Moho 26 and 28 km
-  tie. Real picks at 2 km for reference: best of 162 models 5.7 / 6.5 /
-  Moho 26 / 7.9 km/s, RMS 0.44 s; synthetic best 5.9 / 6.5 / Moho 26 / 7.9,
-  0.14 s.
-- **Quiz (slide 43):** Q1 no — that knowledge is in your documents, which
-  the harness (RAG) puts in front of the model; Q2 only as right as the
-  tests — also check the benchmark's max |ΔT| and one real case; Q3 the
-  model is too slow along these paths, or the location / origin time is
-  off.
+### Recover common failures
 
-Teaching points to land: ak135 is about 1 s too slow along these paths
-(Pn); Moho depth trades off against lower-crust velocity (several models
-within 0.02 s); best values at the edge of a search range mean "extend the
-range", not "found it"; even with the true model the residual is not zero
-(first-order scheme + picking noise); origin time and hypocentre were held
-fixed at the ISC solution.
+| Symptom | Facilitator action |
+|---|---|
+| ISC download blocked/throttled | Switch everyone to `data/synthetic-kii` and always call it synthetic; play the recorded demo if needed. |
+| Small model invents an answer or omits a tool | Use the named reference script, inspect `/context`, or restart with `R4_TOOL_SELECTION_STRATEGY=passthrough r4`. |
+| `rag bulk-upload` returns `500` on every file | Use the old-server fallback: `!r4 knowledge graph-ingest default --file docs/tutorial/data/knowledge-pack/en --project default`. Prefer updating to the re-pinned image. **English dry-run measurement only:** 5 docs / 9 chunks / about 80 s. The English pack/question is a separate diagnostic fallback for JA; do not transfer these measurements to JA ingestion. |
+| Editing and re-uploading returns `version_exists` | Bump `1.0.0` → `1.0.1`, upload, then run. Stored versions are immutable. |
+| f3 appears stuck | Wait for `search_high`; only when it finishes is the run marked failed, typically about a minute overall. |
+| Slow workflow steps | Run one workflow at a time per laptop; seven concurrent runs made a ~50 s step take ~400 s because in-process steps share the umrs container. |
+| A watched script produces no intermediate output | Expected with `/code run`; switch long/watched runs to `/term`. |
+| Numba or matplotlib import fails | Restart `r4` from the activated `.venv`; the NumPy route works without numba. |
+| `/term share` is typed into the shell | Click the chat column first; the terminal pane takes every key and has no keyboard exit. |
+| `/quit` only shows a 3-second confirmation | Enter `/quit`, then Ctrl+Q (or Ctrl+Q twice). |
+| `synthetic-kii` appears modified after `japan_event.py` | Current code writes to `--out` (default `tasks/eikonal/local-run/<data>-<model>/`, gitignored); older code wrote `residuals.csv` and `comparison.png` into `--data`, overwriting reference files. `--out <data>` selects the old output location. Restore an overwritten reference folder with `git checkout`. |
 
-## Failure clinic key
+## Check expected answers
 
-Attendees run each bundle with `/workflow upload docs/tutorial/workflows/faults/<fault>`
-and `/workflow run seismic-<fault> --param bucket=<b>`, then read
-`/workflow results <id>` and `/job <id>`. The loop after the fix is **fix,
-bump the patch version (`1.0.0` → `1.0.1`), upload, run**: a fixed bundle
-uploaded at the same version is refused with `version_exists` — the most
-likely "new" failure in the room, so name it before they start.
+- **Lab 1.1:** 25 stations within 2.5°; farthest JHT at ~268 km. Pg/Pb extend to 128 km; Pn starts at 132 km (JKS). Synthetic: 30 stations, farthest 275 km.
+- **Lab 1.2:** crossover ~130 km (last Pb 128 km; first Pn 132 km). `plot_travel_times.py` prints `largest Pb: JJS at 128 km · smallest Pn: JKS at 132 km · crossover ≈ 130 km`. Synthetic: ~102–110 km (`… S10 at 102 km · … S11 at 110 km · crossover ≈ 106 km`). Stretch arithmetic: h = 28 km and v2 = 7.9 km/s give ≈195 km at v1 = 6.7 km/s and ≈147 km at v1 = 5.9 km/s. These exceed observations because the one-layer formula puts the source at the surface; this source is 16 km deep, nearer the Moho. Discuss rather than chase the number.
+- **Lab 1.3:** acceptance commands pass; max |ΔT| = 0 for `answer_key/eikonal_numba.py` and `answer_key/eikonal_numpy_diag.py`. On the 1.26 M-node workstation grid: Python 14.6 s, NumPy 1.40 s (~10×), Numba 0.24 s (~60×); 1 km grid 117 s versus 1.5 s (~75×); `bench.py --sizes 21 41 61`: Numba 56–62×.
+- **Lab 1.4 question:** KRSO-1D v2 (RM-1), Moho 28 km, mantle 7.9 km/s; reject |residual| > 2.5 s (PQ-3); files 01 and 02. Without the pack, the model can only guess a public model and textbook Moho.
+- **Lab 1.4 D:** report KRSO-1D v2, cite ISC, and flag JKS for review (Pn at 132 km; PQ-5 requires >140 km). No KRSO-1D v2 pick exceeds PQ-3; largest |residual| was ~1.2 s at JKN2 on 2026-10-27. 25 accepted stations exceed PQ-7's minimum of 8.
+- **Lab 1.5 (2 km):** ak135 mean −1.12 s, RMS 1.32 s; Pn mean −1.39 s and Pb −1.00 s. Give 3B/7B attendees the script line `per phase: Pg +0.09 s (3) · Pb -1.00 s (6) · Pn -1.39 s (16)` to paste into their prompt. KRSO-1D v2: +0.04 s / 0.46 s. Ours minus ISC ak135 residual: −0.36 s at 2 km and −0.18 s at 1 km (ak135 at 1 km: −0.94 s / 1.14 s). Synthetic: ak135 −1.21 s / 1.38 s at 2 km; KRSO-1D v2 at 1 km −0.13 s / 0.17 s.
+- **Part 2 report:** synthetic, 4 km, NumPy, 54 s locally: ak135 RMS 1.48 s (mean −1.30 s), best 0.21 s (mean −0.01 s); Moho 26 and 28 km tie. Real picks at 2 km reference: best of 162 models 5.7 / 6.5 / Moho 26 / 7.9 km/s, RMS 0.44 s. Synthetic best: 5.9 / 6.5 / Moho 26 / 7.9, 0.14 s.
+- **Quiz (slide 43):** Q1 no—the documents hold the knowledge and RAG presents it to the model. Q2 only as correct as the tests; also check benchmark max |ΔT| and a real case. Q3 the model is too slow on these paths, or location/origin time is wrong.
+
+Teaching checkpoints: ak135 is about 1 s too slow on these Pn paths; Moho depth trades off against lower-crust velocity (several models within 0.02 s); a best value at a search-range edge means extend the range; even the true model has non-zero residual (first-order scheme and picking noise); origin time and hypocentre stay fixed at the ISC solution.
+
+## Run the failure clinic
+
+**Facilitator:** assign **exactly one bundle per pair**; reuse assignments across pairs as needed. Do not ask each pair to cycle through all four. Announce the complete loop before starting: upload **only the assigned bundle folder**, run it by **the manifest's workflow name**, diagnose it, apply the fix, bump **1.0.0 → 1.0.1**, upload, re-run, and confirm success. Re-uploading a fix at the same version fails with `version_exists`. The first pair to confirm its repaired `1.0.1` run explains the symptom, diagnosis, and repair to the room; the other pairs then compare their own result with the answer key.
 
 | Bundle | Symptom | Fix |
 |---|---|---|
 | f1-bad-entrypoint | `search_low` fails before running: `module 'steps' has no attribute 'ModelSearchSteps'` | `steps:ModelSearchStep` |
-| f2-missing-key | `search_high` cannot read `picks.csv` (the error names the key and the bucket) | `picks_key: p_picks.csv` |
-| f3-timeout | `search_low` exceeds its 5 s budget (`debug_delay_seconds: 30`); the run turns "failed" only after `search_high` ends, so it looks stuck for a minute | remove the delay or raise `timeout_seconds` |
-| f4-lost-parents | `rank` starts at once, finds no scores: the error reads `StopIteration` (at `next(...)`; on a server before 2026-11-23 the error text was empty) | `depends_on: ["search_low", "search_high"]` |
+| f2-missing-key | `search_high` cannot read `picks.csv`; error names the key and bucket | `picks_key: p_picks.csv` |
+| f3-timeout | `search_low` exceeds 5 s (`debug_delay_seconds: 30`). Wait for `search_high`; only when it finishes is the run marked failed, typically about a minute overall. | Remove delay or raise `timeout_seconds` |
+| f4-lost-parents | `rank` starts immediately, finds no scores, and raises `StopIteration` at `next(...)`; pre-2026-11-23 servers showed an empty error | `depends_on: ["search_low", "search_high"]` |
 
-The run name is the manifest's: `/workflow run seismic-f1-bad-entrypoint`,
-not the folder name (clients before 2026-11-23 registered the folder
-name, and these run lines returned 404). All four pass `r4 workflow lint` —
-make that point; its only output is the `name_differs_from_folder`
-warning. **One workflow at a time per laptop:** in-process steps share the
-umrs container, and with seven runs at once a step took ~400 s instead of
-~50 s. A failed run is failed once (a server before 2026-11-23 requeued it
-up to four times, its status flapping between failed and submitted). f1, f2 and f4 were
-reproduced with `run_local.py` on 2026-10-27 (locally f2 fails earlier,
-when `run_local.py` stages the missing file); f3's timeout is enforced by
-the server only, so **check f3 on the stack in rehearsal**.
+Use the manifest name (`/workflow run seismic-f1-bad-entrypoint`), not the folder name; pre-2026-11-23 clients registered folder names and these run lines returned 404. Pairs inspect `/workflow results <id>` and `/job <id>` for their own run. All four pass `r4 workflow lint`, with only the expected `name_differs_from_folder` warning. Enforce one workflow per laptop. A failed run now fails once and is not requeued; older servers requeued up to four times, flapping between failed and submitted. f1, f2, and f4 reproduced through `run_local.py` on 2026-10-27; local f2 fails earlier while staging the missing file. f3 requires the stand-alone stack.
 
-## Console mapping and its gaps (checked against the code, 2026-10-27; approvals and instructions rows 2026-10-29; revised after the dry run, 2026-11-23)
+## Use the console reference
 
-| Task | In the console | Gap — what to do |
+### Connect and control the agent
+
+| Task | Attendee command/action | Facilitator note |
 |---|---|---|
-| Connection check | `/source` (pick `standalone`), `/health` | no `/doctor` in the console: `./r4-local doctor` outside |
-| Settings, skills, MCP at a glance | Ctrl+P → "Open pane: Settings" | typing `/settings` does not open the pane; F7 is not bound |
-| Chat model | `/models`; `/models default <name>` saves | no download wizard: `/term` → `deploy/standalone/standalone.sh model pull NAME && deploy/standalone/standalone.sh model register NAME` — `pull` alone leaves `/models default NAME` failing ("unknown or unprovisioned model"); `register` replaces the stack's single chat endpoint (`standalone-chat`); never `!` (no timeout, floods the context) |
+| Connection | `/source` → `standalone`; `/health` | No console `/doctor`; run `./r4-local doctor` in a plain terminal. |
+| Settings, skills, MCP | Ctrl+P → “Open pane: Settings” | `/settings` does not open the pane; F7 is unbound. |
+| Chat model | `/models`; `/models default <name>` saves | In `/term`, run `deploy/standalone/standalone.sh model pull NAME && deploy/standalone/standalone.sh model register NAME`. `pull` alone leaves `/models default NAME` failing with “unknown or unprovisioned model”; `register` replaces `standalone-chat`. Never use `!`: no timeout and output floods context. |
 | Tool trace | Ctrl+O; F9 Activity tray | — |
-| Approvals | y once / a this session / n no; Shift+Tab cycles the mode (chat → plan → autopilot); `/settings rules`; the card's first line gives the reason (`[ask: chat mode: …]`, `[fence: …]`) | headless: `r4 --yolo -p …` = autopilot (asks auto-approved and audited, a `mode: autopilot (--yolo)` line on stderr, deny rules hold, deletions refused); without `--yolo`, `r4 -p` runs in `--mode` (default chat): read-only tools run, an ask is refused with a hint on stderr. A durable allow goes in `~/.config/r4/permissions.json` (a repository's `.r4/permissions.json` can only ask or deny) |
-| ISC download | `/web` (allowlist with `www.isc.ac.uk`, or public), then chat | `web_fetch` strips to text: tell the agent to save raw data with Python or curl. `/web` limits only `web_fetch` / `web_search` unless `/sandbox on` — then the sandbox's egress proxy applies the same choice to shell and Python, so the allowlist must hold `www.isc.ac.uk` (`r4/src/r4/companion/web_access.py`, module docstring) |
-| Coding task | `/code on`, then chat; acceptance with `!EIKONAL_IMPL=my_fast .venv/bin/python -m pytest -q docs/tutorial/tasks/eikonal/test_eikonal.py` | `/code test` runs the whole project root, not one file — do not use it. Allow rule: `shell_exec(prefix:EIKONAL_IMPL=my_fast pytest)` — a prefix rule matches one simple command that starts with its text: `cd … &&`, `python -m pytest`, `;`, pipes, `$( )`, backticks and redirections never match (before 2026-11-23 a chained `…; touch y` did); the prompt tells the agent to pass `cwd`. Attendees answer **n** to writes on `test_eikonal.py`/`bench.py` and never **a** on `file_write`; on 3B/7B hand out `answer_key/eikonal_numpy_diag.py` and teach the cards |
-| Run a script | `/code run <file> --timeout N -- <args>` (cwd = repository folder) | 60 s unless `--timeout N` before the `--` (see Timings); runs someone watches go in `/term`. If a script cannot import numba or matplotlib, `r4` was started without the activated `.venv`. `run_local.py` writes `./local-run` in the repository folder and, since 2026-11-23, no `__pycache__` into the bundle |
-| Long output | `/term`, click the pane, run; click the chat column, `/term share [N]` | the pane takes every key (no keyboard way out): attendees who type `/term share` into the shell need to click the chat column first. `!` runs a login shell and sends all output to the model — keep it for short output and call `.venv/bin/python` |
-| Knowledge ingest | `!r4 rag bulk-upload docs/tutorial/data/knowledge-pack/en --project default` (human action; also `r4 knowledge bulk-upload`); on an old server (500 on every file) `!r4 knowledge graph-ingest default --file docs/tutorial/data/knowledge-pack/en --project default` (5 docs / 9 chunks, ~80 s on the dry run) | the agent's `knowledge_ingest` is refused with `409 proposal_required` unless a graph-extension proposal was approved: propose → approve → decide → `knowledge_ingest(proposal_id)`, two or three cards — a stretch, which small models often fail; `/rag upload` takes one file |
-| RAG on/off | off = chat before ingest; `/rag <question>`; `/knowledge <query>`; `/rag router on` (this session; `off`, `default`) | since the server fix of 2026-11-23 the whole two-part question is answered in `/rag` too (both halves with `[n]` citations on the re-check; the first dry run abstained: lexical coverage 0.42 < 0.5 over the top passage); the handbook keeps the halves as two `/rag` lines as the reliable path (0.89 and 0.81). Re-test the full question after any cutoff change. With the router off the agent may still call `search_docs` — take the "off" arm before ingesting |
-| Tokens | `/cost`, `/context` | `/context`: window (32,768, what the server accepts) vs budget (25,395, what R4 fits a request into), then the last request part by part (instruction files with sizes, skills, tool schemas sent vs callable, history kept k of m, retrieval, reserve), then the session totals (summed, so above the window). On ≤ 32k windows R4 sends only the tool families the message names (`R4_TOOL_SELECTION_STRATEGY=passthrough` sends all). `/usage` shows server-side usage, not the session |
-| Instructions, skills | ask the agent to add the rule to the existing `R4.md`; `!mkdir -p .r4/skills && cp -r …`; restart (skills are scanned at session start; `R4.md` is re-read every turn); `/skills` | `/context` lists the loaded instruction files with their sizes; the repository's own `R4.md`, `AGENTS.md`, `CLAUDE.md` are always loaded; the notice `✦ skill on: residual-report (keyword …)` (and the `⚙ … · skills: …` line) names a skill switching on, and `/skills` marks active skills with ● — on a client without the notice (the re-check of 2026-11-23 saw none) `/skills` is the only proof; the residual report needs the Lab 1.1 picks (else `synthetic-kii`); skills by URL not supported (`!r4 skill github install owner/repo/skills/name`); no custom slash commands — package the task as a skill |
-| MCP | `/term` for the Hatch recipe; `/mcp`, `/mcp tools` | `/mcp register` only prints a hint (`r4 mcp register <name> --url <url>` is the CLI form); the agent's tool is `mcp.hatch-platform-tools.list_models` — plain `list_models` is R4's built-in tool, so the prompt names the full tool; a server in a local `mcp.json` is not visible to the agent until registered (Hatch recipe, or its toggle in the `/mcp` pane, which needs a proxy URL the umrs container can reach); `localhost` URLs resolve inside the umrs container |
-| Session | `/export file.md`, `/retry`, `/rewind` (Esc Esc), `/sessions export [id]` | no path argument for `/sessions export` (writes `r4-session-<id8>.md`) |
-| Buckets, files | `!r4 bucket create default seismic`, `!r4 bucket list`, `!r4 files upload … --bucket …`, `!r4 files download …` | no bucket commands in the console; `/files upload` has no bucket option |
-| Workflow lint | `!r4 workflow lint <dir>` | no console form; checks the version format; warns `name_differs_from_folder` (expected for every tutorial bundle) |
-| Workflow run | `/workflow upload <dir>`, `/workflow run <name> --param bucket=<b>`, `/work` (Alt+W graph), `/workflow status / results / list / show` | runs take the `name` in workflow.json (`seismic-model-search`, `my-seismic`, `seismic-f1-…`), not the folder; `--wait` is capped at 20 s — watch the Work pane, or `/term` → `r4 workflow watch <id>` (draws the step graph with statuses since 2026-11-23; on an old server every step sits at the top level, ○); `/workflow list` lists registered workflows, not runs |
-| Workflow versions | `/workflow run NAME` (highest) or `NAME@X.Y.Z`; `/workflow versions NAME`; the upload line prints `name@version` | each edited re-upload needs a bump (Labs 2.3, 2.4, 2.5); re-running an unchanged version works (it failed silently on a server before 2026-11-23) |
-| Workflow logs | `/workflow logs <id>` (or `r4 workflow logs <id> [--step NAME] [--tail N]`), `/workflow results <id>`, `/job <id>`, `/term` → `./r4-local logs umrs` | per-step logs of a run since 2026-11-23; the server's own log is `./r4-local logs umrs` |
+| Approvals | y once / a this session / n no; Shift+Tab cycles chat → plan → autopilot; `/settings rules` | Card line 1 gives `[ask: chat mode: …]` or `[fence: …]`. Durable allow: `~/.config/r4/permissions.json`; repository `.r4/permissions.json` can only ask or deny. |
+| Headless | `r4 --yolo -p …` = autopilot | Asks are auto-approved and audited; stderr prints `mode: autopilot (--yolo)`. Deny rules hold and deletion is refused. Without `--yolo`, `r4 -p` uses `--mode` (default chat): read-only tools run; asks are refused with an stderr hint. |
+| Session | `/export file.md`, `/retry`, `/rewind` (Esc Esc), `/sessions export [id]` | `/sessions export` writes `r4-session-<id8>.md`; no path argument. |
 
-## Other sharp edges
+### Download, code, and run scripts
 
-| Where | What happens | What to do |
+| Task | Attendee command/action | Facilitator note |
 |---|---|---|
-| Knowledge upload | graph extraction by the local model: minutes on CPU | start Lab 1.4 B early; watch F9 and `/rag docs` |
-| Japanese knowledge pack | the default `e5-base-v2` is English-only: on the JA pack it ranks the PQ-3 rule section 15th of 17 (EN pack: 4th); `multilingual-e5-base` ranks it 3rd (`background/embedding_probe.json`) | since 2026-11-30, start with `STANDALONE_MULTILINGUAL=1 ./r4-local up`: it stages the bundled multilingual model locally (older images have a network fallback) and selects separate **me5b**, preserving e5 and every volume. Re-ingest the **JA pack** into me5b before querying; existing e5 vectors are not translated. Check the cited passages. English pack/question remains only a diagnostic fallback, not the preferred path |
-| Plotting, Numba | `python_exec` runs on the host with your rights (the OS sandbox is off by default; `/sandbox on` confines it) | pre-work installs matplotlib + pandas + numba into `.venv`; without numba the NumPy route still works |
-| ISC data | real picks are downloaded live; the repository keeps no copy (`data/*` is gitignored; decision 2026-10-27) — only slide 6's two figures show them, as images with the citation (2026-11-05) | cite *International Seismological Centre (2026), On-line Bulletin, https://doi.org/10.31905/D808B830* on every slide, report and figure; network down → `data/synthetic-kii`, always called synthetic |
-| Solver accuracy | first-order fast sweeping: ~0.25 s bias at 2 km grid spacing, about half at 1 km; non-zero residual even with the true model | expected; use it to teach grid convergence |
-| Fenced approval cards | after the agent downloads data with python or curl, or calls an MCP tool, a call that copies ≥ 24 characters of that output asks with a `fenced: <reason> — this call only` row, and offers no `a` / `p` (handbook 04, §11; fixed 2026-10-30) | expected: read what the call does, then `y` (this call) or `n` |
-| Workflows | dev profile only: steps run in-process, nothing from `requirements` installed (stdlib + NumPy available, no Numba, no matplotlib); hardened profile cannot launch steps | keep the bundle's NumPy solver; keep the quickstart's dev profile |
-| Console | needs `bun` (or the release binary via `r4 tui install`), else the line interface without panes | make sure it is installed in pre-work |
-| Workflow versions (Part 2) | since ADR-113 (2026-11-08) `version` must be `MAJOR.MINOR.PATCH` and a stored version is immutable; the bundle carried `"1.0"` until 2026-11-23, so every upload was refused | bundle and handbook now say `1.0.0`; every lab re-upload has a bump step; `version_exists` is in the Lab 2.5 "Where to look" table |
-| `japan_event.py` output | until 2026-11-23 it wrote `residuals.csv` and `comparison.png` into `--data`, overwriting the tracked `synthetic-kii` reference files | now writes to `--out` (default `tasks/eikonal/local-run/<data>-<model>/`, ignored); `--out <data>` restores the old place. If an attendee's clone shows `synthetic-kii` as modified, `git checkout` that folder |
-| Restart steps | `/quit` alone only opens a confirm prompt for 3 s | `/quit`, then **Ctrl+Q** (or Ctrl+Q twice) |
+| ISC download | `/web` with `www.isc.ac.uk` allowlisted, or public; then chat | `web_fetch` strips to text: tell the agent to save raw data with Python or curl. `/web` limits only `web_fetch`/`web_search` unless `/sandbox on`; then its egress proxy applies the choice to shell/Python too (`r4/src/r4/companion/web_access.py`). |
+| Coding | `/code on`, then chat; acceptance: `!EIKONAL_IMPL=my_fast .venv/bin/python -m pytest -q docs/tutorial/tasks/eikonal/test_eikonal.py` | Do not use `/code test`: it runs the project root. Allow rule `shell_exec(prefix:EIKONAL_IMPL=my_fast pytest)` only matches a simple command starting with that text—not `cd … &&`, `python -m pytest`, `;`, pipes, `$( )`, backticks, or redirections (pre-2026-11-23 allowed chained `…; touch y`). The prompt passes `cwd`. Attendees answer n to writes on `test_eikonal.py`/`bench.py` and never a on `file_write`. On 3B/7B distribute `answer_key/eikonal_numpy_diag.py` and teach the cards. |
+| Run a script | `/code run <file> --timeout N -- <args>` | See timeout rules above. If imports fail, restart with `.venv` activated. `run_local.py` writes `./local-run` in the repository and, since 2026-11-23, no `__pycache__` in the bundle. |
+| Long output | `/term`, click pane and run; click chat, `/term share [N]` | `!` uses a login shell and sends all output to the model. Keep it short and call `.venv/bin/python`. |
 
-## Not yet verified live
+### Use knowledge, instructions, skills, and MCP
 
-Parts 1–2 were walked live on 2026-11-23 on a stand-alone stack with
-`qwen2.5:7b`, lane by lane (ledger 365), and the handbook was rewritten to
-the fixes that followed. Still open:
+| Task | Attendee command/action | Facilitator note |
+|---|---|---|
+| Knowledge ingest (human) | `!r4 rag bulk-upload docs/tutorial/data/knowledge-pack/en --project default` (also `r4 knowledge bulk-upload`) | Old-server fallback: `!r4 knowledge graph-ingest default --file docs/tutorial/data/knowledge-pack/en --project default`. Agent `knowledge_ingest` returns `409 proposal_required` without an approved graph-extension proposal: propose → approve → decide → `knowledge_ingest(proposal_id)`, two or three cards; this stretch often fails on small models. `/rag upload` accepts one file. |
+| RAG on/off | Fresh off-arm before ingest; ingest immediately after A; `/rag docs`; `/rag <question>`; `/knowledge <query>`; only then `/rag router on` (this session; `off`, `default`) | Wait for all five documents before enabling the router; the empty-project skip/toggle recovery is in the shared sequence above. Since the 2026-11-23 fix, `/rag` answers the full two-part question with `[n]` citations; first dry run abstained at lexical coverage 0.42 < 0.5. The handbook's two separate `/rag` lines remain the reliable path (0.89 and 0.81). Re-test after cutoff changes. Router-off agents may still call `search_docs`, so measure “off” before ingest. |
+| Tokens | `/cost`, `/context` | `/context` shows window 32,768 versus request budget 25,395, then instruction-file sizes, skills, sent/callable tool schemas, history k of m, retrieval, reserve, and summed session totals (which can exceed the window). ≤32k windows select named tool families; passthrough sends all. `/usage` is server-side, not session usage. |
+| Instructions and skills | Ask the agent to append to `R4.md`; `!mkdir -p .r4/skills && cp -r …`; restart; `/skills` | Skills load at session start; `R4.md` reloads each turn. `/context` lists `R4.md`, `AGENTS.md`, and `CLAUDE.md` sizes. `✦ skill on: residual-report (keyword …)` / `⚙ … · skills: …` indicate activation and `/skills` marks active skills ●; without the notice (as in the 2026-11-23 re-check), `/skills` is the only proof. Residual report needs Lab 1.1 picks or uses `synthetic-kii`. URL install is unsupported: use `!r4 skill github install owner/repo/skills/name`. No custom slash commands; package a task as a skill. |
+| MCP | `/term` for Hatch recipe; `/mcp`, `/mcp tools` | `/mcp register` only prints the CLI hint: `r4 mcp register <name> --url <url>`. Name `mcp.hatch-platform-tools.list_models`, not built-in `list_models`. A local `mcp.json` server is invisible until registered through Hatch or its `/mcp` toggle; the toggle needs a proxy URL reachable from the umrs container, where `localhost` resolves. |
+| Buckets/files | `!r4 bucket create default seismic`, `!r4 bucket list`, `!r4 files upload … --bucket …`, `!r4 files download …` | No console bucket commands; `/files upload` has no bucket option. |
 
-- **A re-verification run on the fixed code** (the published image
-  re-pinned, or `STANDALONE_BUILD=1`): the RAG upload, the second run of a
-  version, `watch`'s graph, f3/f4 texts and the console's `/rag router`
-  were fixed after the dry run and tested in code only.
-- **The v3 console's rendering** — the Settings pane, Ctrl+O, F9, the
-  approval cards as drawn, `/web`, `/sandbox`, `/term` and `/term share`:
-  the dry run drove the companion and read its event stream, so the data
-  are known to be there, not how they look.
-- **Lab 2.4** (agent co-author and debug) and the Lab 1.4 D agent edit of
-  `R4.md`: not run.
-- **The 3B and the larger tiers**: every model finding above is for
-  `qwen2.5:7b`; the `model pull` + `register` swap of Lab 1.1 was not run.
-- **Headless `--yolo`** beyond Lab 1.3, and Part 2 on real ISC picks (the
-  dry run used `synthetic-kii`).
-- **The full two-part RAG question** after any cutoff change.
-- **Windows 11 + WSL2** — not tested.
-- **f3-timeout** — server-side only; whether the timed-out step's thread
-  keeps running is not visible from the client.
+### Run workflows
+
+| Task | Attendee command/action | Facilitator note |
+|---|---|---|
+| Lint | `!r4 workflow lint <dir>` | No console form. Checks version format; expected `name_differs_from_folder` warning on every tutorial bundle. |
+| Run | `/workflow upload <dir>`, `/workflow run <name> --param bucket=<b>`, `/work` (Alt+W graph), `/workflow status / results / list / show` | Use `workflow.json` `name`: `seismic-model-search`, `my-seismic`, or `seismic-f1-…`. `--wait` caps at 20 s; watch Work or `/term` → `r4 workflow watch <id>`. Since 2026-11-23, watch draws step statuses; old servers show every step at top level with ○. `/workflow list` lists registered workflows, not runs. |
+| Versions | `/workflow run NAME` (highest) or `NAME@X.Y.Z`; `/workflow versions NAME`; upload prints `name@version` | Every edited re-upload needs a bump in Labs 2.3–2.5. Re-running an unchanged version works on current servers; it failed silently before 2026-11-23. Version must be `MAJOR.MINOR.PATCH` and stored versions are immutable (ADR-113, 2026-11-08). |
+| Logs | `/workflow logs <id>` or `r4 workflow logs <id> [--step NAME] [--tail N]`; `/workflow results <id>`; `/job <id>` | Per-step run logs require the 2026-11-23 server. Server log: `/term` → `./r4-local logs umrs`. |
+
+### Distinguish human commands from agent tool calls
+
+Teach these permission boundaries explicitly rather than treating every visible command as an agent action:
+
+- A human-typed `!<command>` runs directly in the workspace login shell **without the agent's `shell_exec` approval rules**. Its output is shown to the attendee **and reaches the model**, so keep it short and non-sensitive.
+- A human-typed `/workflow upload …` or `/workflow run …` slash command calls UMRS directly: there is **no model round and no agent approval card**. Ordinary UMRS authorization still applies.
+- Agent-originated `workflow_upload` and `workflow_run` are mutating tool calls and require local approval in chat/plan **unless the session is in autopilot**, which auto-answers and audits local non-deletion asks; deny rules and backend authorization still apply.
+- Read-only agent workflow tools (`workflow_list`, `workflow_describe`, `workflow_status`, `workflow_results`, and `workflow_wait`) run **without an approval ask** in chat, plan, or autopilot.
+
+Workflow runs require the quickstart dev profile: steps run in-process with stdlib and NumPy, without installing `requirements` (no Numba or matplotlib). Keep the bundle's NumPy solver. The hardened profile cannot launch steps.
+
+## Handle safety and platform constraints
+
+| Situation | Required action |
+|---|---|
+| Any slide, report, or figure using ISC material | Cite *International Seismological Centre (2026), On-line Bulletin, https://doi.org/10.31905/D808B830*. Real picks are live downloads; `data/*` is gitignored and the repository holds no copy. Slide 6's two cited images (2026-11-05) are the only repository representations. If offline, use and label `data/synthetic-kii`. |
+| Japanese knowledge pack | Default `e5-base-v2` is English-only: PQ-3 ranked 15th of 17 on JA versus 4th on EN; `multilingual-e5-base` ranked 3rd (`background/embedding_probe.json`). Since 2026-11-30 start with `STANDALONE_ENGINE=<docker\|podman> STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up`, which stages the bundled multilingual model locally (older images fetch from network), selects separate me5b, and preserves e5, the minimal package, and volumes. Re-ingest the JA pack into me5b and check citations; existing e5 vectors are not translated. English pack/question is diagnostic fallback only. |
+| Agent runs plotting or other Python | `python_exec` runs on the host with the user's rights; OS sandbox is off by default. Use `/sandbox on` to confine it. Prework must install matplotlib, pandas, and numba in `.venv`; NumPy works without numba. |
+| Fenced approval after download/MCP | Copying ≥24 characters of downloaded or MCP output into a later call produces `fenced: <reason> — this call only`, with no a/p choices (handbook 04 §11; fixed 2026-10-30). Read the call, then choose y or n. |
+| Solver accuracy | Expect ~0.25 s first-order fast-sweeping bias at 2 km and about half at 1 km; even the true model leaves residual. Use this for grid convergence. |
+| Console lacks panes | Install bun or the release binary through `r4 tui install` in prework. |
+
+## Track items not verified live
+
+Parts 1–2 were walked lane by lane on 2026-11-23 using a stand-alone stack and `qwen2.5:7b` (ledger 365). The handbook includes subsequent fixes; the 2026-12-01 documentation revision does **not** relabel them as live-tested. These remain open:
+
+- Fixed-code re-verification (re-pinned image or an intentional rebuild using the full profile in preparation): RAG upload, second run of a version, `watch` graph, f3/f4 error text, and console `/rag router` were tested in code only after repair.
+- v3 console rendering: Settings pane, Ctrl+O, F9, approval cards, `/web`, `/sandbox`, `/term`, and `/term share`. The dry run inspected companion event data, not their appearance.
+- Lab 2.4 agent co-author/debugging and Lab 1.4 D agent editing of `R4.md`.
+- Fresh-machine macOS setup: container-engine installation and both native-Ollama and container-Ollama model paths.
+- 3B and larger tiers, including Lab 1.1 `model pull` + `register` swap. All model findings above are for `qwen2.5:7b`.
+- Headless `--yolo` beyond Lab 1.3, and Part 2 on real ISC picks (dry run used `synthetic-kii`).
+- Full two-part RAG question after any cutoff change.
+- Windows 11 + WSL2.
+- f3-timeout beyond the server-enforced status: the client cannot show whether a timed-out step's thread continues running.
+
+## After the session
+
+1. **Attendees, optional:** export a useful console session with `/export file.md` or `/sessions export [id]`. The latter has no path argument and writes `r4-session-<id8>.md`.
+2. **Facilitator:** in closing, show `<SURVEY_URL>` again and leave time for responses. Assign Part 2 homework **only when Part 2 actually ran**; do not assign its workflow homework after a Part 1-only session or the Hyogo lecture cut that skips Part 2.
+3. **Attendees:** keep the attendee-built knowledge set distinct from the supplied observatory source pack. The former is the RAG index they built, their own `R4.md` rule and skill, and their generated solvers, workflow versions, and reports; the latter is the supplied `knowledge-pack/en` or `knowledge-pack/ja` material indexed in Lab 1.4 B, not an attendee-created result. Part 2 homework uses the attendee-built workflows and must preserve this distinction.
+4. **Attendees, optional:** stop the local services with `./r4-local down`; data remains. On restart, run `STANDALONE_ENGINE=<docker|podman> STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up`, not a bare `up`.
+5. **Facilitator:** report unexpected context windows and other discrepancies against the checks above. Distinguish observed failures from the unverified items above, and record whether live ISC data, synthetic data, or a recording was used.
+6. **Facilitator:** after a rehearsal on a pre-2026-11-23 client, archive headless/bridge sessions misplaced in the real `~/.config/r4`.

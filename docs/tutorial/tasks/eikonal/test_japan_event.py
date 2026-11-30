@@ -72,3 +72,17 @@ def test_prints_the_mean_residual_per_phase(monkeypatch, data, tmp_path, capsys)
         res = [float(r["residual_s"]) for r in rows if r["phase"] == phase]
         assert f"{phase} {sum(res) / len(res):+.2f} s ({len(res)})" in line
     assert line.index("Pg ") < line.index("Pb ") < line.index("Pn ")
+
+
+def test_synthetic_plot_is_not_labelled_as_isc():
+    event, _ = japan_event.load(SYNTHETIC)
+    label = japan_event.pick_source_label(event)
+    assert "SYNTHETIC" in label
+    assert "no real catalogue data" in label
+    assert "ISC Bulletin" not in label
+
+
+def test_real_and_unknown_pick_sources_keep_distinct_labels():
+    real = {"source": "International Seismological Centre (2026), On-line Bulletin"}
+    assert "ISC Bulletin" in japan_event.pick_source_label(real)
+    assert japan_event.pick_source_label({}) == "picks: source in event.json"

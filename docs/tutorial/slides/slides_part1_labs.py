@@ -106,7 +106,7 @@ GUIDED_CODE = (
     "/models        # pick the chat model\n"
     "Ctrl+O         # show every tool call\n"
     "F9             # activity tray\n"
-    "/web           # web_fetch / web_search only\n"
+    "/web  # OS sandbox OFF default: web_fetch/web_search only\n/sandbox on # same /web choice gates shell/Python\n# ISC: public or allowlist www.isc.ac.uk\n"
     "!<command>     # shell; output reaches the agent\n"
     "/term share    # send last 40 shell lines to agent\n"
     "Shift+Tab      # mode: chat → plan → autopilot\n"
@@ -119,7 +119,7 @@ GUIDED_CODE = (
     "/models        # pick the chat model\n"
     "Ctrl+O         # show every tool call\n"
     "F9             # activity tray\n"
-    "/web           # web_fetch / web_search only\n"
+    "/web  # OS sandbox OFF default: web_fetch/web_search only\n/sandbox on # same /web choice gates shell/Python\n# ISC: public or allowlist www.isc.ac.uk\n"
     "!<command>     # shell; output reaches the agent\n"
     "/term share    # send last 40 shell lines to agent\n"
     "Shift+Tab      # mode: chat → plan → autopilot\n"
@@ -131,11 +131,11 @@ GUIDED_CODE = (
 
 GUIDED_NOTES = (
     "10 min. Everything happens in the console. /web opens the web-access choice (off / "
-    "allowlist / public). The agent should save raw data with python or curl (web_fetch strips "
-    "pages to text). /web filters only web_fetch and web_search; python_exec, shell_exec and "
-    "MCP tools are not filtered (web_access.py), so the python or curl download works "
-    "whatever /web says. /settings typed alone does NOT open the pane; use Ctrl+P. Expected: 25 "
-    "stations, farthest JHT at ~268 km. The data are never committed.\n"
+    "allowlist / public). Save raw data with python or curl (web_fetch strips pages to text). "
+    "With the OS sandbox OFF (default), only web_fetch and web_search obey /web; python_exec, "
+    "shell_exec and MCP tools are not filtered by it. With /sandbox on, its egress proxy applies "
+    "the SAME /web choice to shell/Python. For ISC under the sandbox, choose public or allowlist "
+    "www.isc.ac.uk (web_access.py). /settings alone does NOT open the pane; use Ctrl+P. Expected: 25 stations, farthest JHT at ~268 km. The data are never committed.\n"
     "Approval keys (ADR-104, 2026-10-31): y = this call only; the next call of the same tool "
     "asks again. a = this tool for the rest of the session (approve_for_session; the "
     "companion keeps it). There is no project-wide answer (ADR-104 amendment 1, "
@@ -164,8 +164,8 @@ GUIDED_NOTES = (
     "Networks; its standard FDSN Web Services deliver seismic data. " + CITE[0],
     "10 分。すべてコンソールの中で行う。/web で Web アクセス(off / allowlist / public)を選ぶ。"
     "生データは python か curl で保存させる(web_fetch はページをテキストに変換してしまう)。"
-    "/web が制限するのは web_fetch と web_search だけ。python_exec・shell_exec・MCP は対象外"
-    "(web_access.py)なので、python や curl での取得は /web の設定に関係なく動く。"
+    "OS サンドボックスは既定でオフ。この状態で /web に従うのは web_fetch と web_search だけ。python_exec・shell_exec・MCP は /web では制限されない。/sandbox on では外向き通信"
+    "プロキシが同じ /web の選択をシェルと Python にも適用する。サンドボックスで ISC を取得するには public か www.isc.ac.uk の allowlist が必要(web_access.py)。"
     "/settings と入力してもペインは開かないので Ctrl+P を使う。想定:25 観測点、最遠は JHT の"
     "約 268 km。データはリポジトリに保存しない。\n"
     "承認キー(ADR-104、2026-10-31):y はこの 1 回だけで、同じツールの次の呼び出しでも"
@@ -213,7 +213,7 @@ def guided_slide(deck: Deck) -> None:
         Inches(5.9),
         Inches(4.7),
         GUIDED_CODE,
-        size=12,
+        size=11,
         title=("console", "コンソール"),
     )
     tag(slide, MARGIN + Inches(5.9), BODY_TOP, "r4tuned")
@@ -541,7 +541,7 @@ def own_task_slide(deck: Deck) -> None:
             "8 km/s is a good sanity check. No new harness mechanism here: the same loop as "
             "Lab 1.1, now with python_exec and matplotlib. The primer is file 05 of the knowledge "
             "pack; here the agent reads it as a plain file. Lab 1.4 A starts in a fresh session "
-            "(/quit, then r4), so the no-knowledge arm runs without it. Each prompt names python_exec: "
+            "(/quit → Ctrl+Q → r4), so the no-knowledge arm runs without it. Each prompt names python_exec: "
             "on a 32k window the tool filter looks at each new message on its own, and 'fit a line' "
             "alone would go out without python_exec (tool_selection.py::resolve_strategy). On qwen2.5:7b "
             "the plain prompt failed every time (the first pick taken as the origin time; on the re-check "
@@ -552,7 +552,7 @@ def own_task_slide(deck: Deck) -> None:
             "10 分。実データ:Pg/Pb は 128 km まで、最初の Pn は 132 km。Pn(ヘッドウェーブ)の"
             "傾きから約 8 km/s が出れば妥当。ここで新しいハーネスの仕組みは出てこない。Lab 1.1 と"
             "同じループを、python_exec と matplotlib で回す。入門資料はナレッジパックのファイル 05 で、"
-            "ここではエージェントが普通のファイルとして読む。Lab 1.4 A は新しいセッション(/quit → r4)"
+            "ここではエージェントが普通のファイルとして読む。Lab 1.4 A は新しいセッション(/quit → Ctrl+Q → r4)"
             "で始めるので、知識なしの条件にこの資料は残らない。どの依頼にも python_exec と書くのは、"
             "32k のウィンドウではツールの絞り込みが新しいメッセージを 1 つずつ見て判断し、「直線を"
             "当てはめて」だけでは python_exec なしで送られるため(tool_selection.py::resolve_strategy)。"
@@ -634,56 +634,52 @@ def _coding_left(slide) -> None:
         MARGIN,
         BODY_TOP,
         w,
-        Inches(1.8),
+        Inches(2.15),
         ("type this", "入力する"),
         (
-            "“eikonal_slow.py is correct but too slow. Write my_fast.py with the same solve(). It "
-            "must pass EIKONAL_IMPL=my_fast pytest test_eikonal.py, and bench.py must show "
-            "max |ΔT| below 1e-6. Explain why it is faster.”",
-            "「eikonal_slow.py は正しいが遅い。同じ solve() を持つ my_fast.py を書いて。"
-            "EIKONAL_IMPL=my_fast pytest test_eikonal.py に合格し、かつ bench.py で "
-            "max |ΔT| < 1e-6 となること。なぜ速いかも説明して。」",
+            "“Work in docs/tutorial/tasks/eikonal. eikonal_slow.py is correct but slow. Write "
+            "my_fast.py with the same solve(). With shell_exec and cwd set to that folder (no "
+            "cd), pass EIKONAL_IMPL=my_fast pytest test_eikonal.py and run python bench.py "
+            "--impl my_fast --sizes 21 41 61: max |ΔT| must be < 1e-6. Explain why it is faster.”",
+            "「docs/tutorial/tasks/eikonal で作業して。eikonal_slow.py は正しいが遅い。同じ "
+            "solve() を持つ my_fast.py を書いて。shell_exec で cwd をそのフォルダに指定し"
+            "(cd は使わない)、EIKONAL_IMPL=my_fast pytest test_eikonal.py に合格し、"
+            "python bench.py --impl my_fast --sizes 21 41 61 で max |ΔT| < 1e-6 となること。"
+            "なぜ速いかも説明して。」",
         ),
-        size=14,
+        size=12,
     )
     tag(slide, MARGIN + w, BODY_TOP, "general")
-    card(
+    code_panel(
         slide,
         MARGIN,
-        BODY_TOP + Inches(1.95),
+        BODY_TOP + Inches(2.27),
         w,
-        Inches(1.75),
-        ("The acceptance check is in the prompt", "合格基準を依頼文に入れる"),
-        body_size=13,
-        items=[
-            (
-                "turn on coding mode (read, edit and run files) first: /code on",
-                "先にコーディングモード(ファイルの読み書きと実行を有効にする)をオン:/code on",
-            ),
-            (
-                "check it yourself: !EIKONAL_IMPL=my_fast pytest test_eikonal.py, then "
-                "!python bench.py --impl my_fast",
-                "自分でも確認:!EIKONAL_IMPL=my_fast pytest test_eikonal.py、次に "
-                "!python bench.py --impl my_fast",
-            ),
-        ],
+        Inches(1.65),
+        "/code on\n"
+        "!EIKONAL_IMPL=my_fast .venv/bin/python -m pytest -q "
+        "docs/tutorial/tasks/eikonal/test_eikonal.py\n"
+        "!.venv/bin/python docs/tutorial/tasks/eikonal/bench.py "
+        "--impl my_fast --sizes 21 41",
+        size=11,
+        title=("human checks — repository root", "自分で確認 — リポジトリのルート"),
     )
-    y = BODY_TOP + Inches(3.85)
+    y = BODY_TOP + Inches(4.04)
     note_strip(
         slide,
         MARGIN,
         y,
         w,
-        Inches(1.1),
+        Inches(0.95),
         (
-            'Tired of approving the tests? In ~/.config/r4/permissions.json: "allow": '
-            '["shell_exec(prefix:EIKONAL_IMPL=my_fast pytest)"]. It matches one simple command '
-            "that starts with that text (no ;, && or pipes). A checked-in .r4/permissions.json can only ask or deny.",
-            "テストの承認が面倒なら ~/.config/r4/permissions.json に "
-            '"allow": ["shell_exec(prefix:EIKONAL_IMPL=my_fast pytest)"]。その文字列で始まる'
-            "単純なコマンド 1 つだけに一致する(; や && やパイプは不可)。リポジトリ内の .r4/permissions.json は ask と deny しか効かない。",
+            "Optional ~/.config/r4/permissions.json allow: "
+            "shell_exec(prefix:EIKONAL_IMPL=my_fast pytest). One simple command only; "
+            ".r4/permissions.json cannot allow.",
+            "任意:~/.config/r4/permissions.json で "
+            "shell_exec(prefix:EIKONAL_IMPL=my_fast pytest) を allow 可能。単純なコマンド "
+            "1 つだけが対象。.r4/permissions.json では allow は使えない。",
         ),
-        size=12,
+        size=10.5,
         fill=TINT_AMBER,
     )
     tag(slide, MARGIN + w, y, "r4tuned")
@@ -895,12 +891,12 @@ def ask_first_slide(deck: Deck) -> None:
         Inches(2.65),
         (
             "# BEFORE step B, in a fresh session\n"
-            "/quit, then r4\n"
+            "/quit → Ctrl+Q → r4\n"
             "<paste the question into chat>\n"
             "\n"
             "/cost        # tokens so far in this session",
             "# BEFORE step B, in a fresh session\n"
-            "/quit → r4\n"
+            "/quit → Ctrl+Q → r4\n"
             "<質問をチャットに貼り付ける>\n"
             "\n"
             "/cost        # tokens so far in this session",
@@ -919,11 +915,10 @@ def ask_first_slide(deck: Deck) -> None:
         ("An invented observatory", "架空の観測所"),
         body_size=13,
         body=(
-            "The knowledge pack describes an invented observatory: its reference model, pick "
-            "rules, report format. **No model was trained on it** — so you see exactly what RAG "
-            "adds.",
-            "ナレッジパックは架空の観測所の資料一式(参照モデル・読み取り規則・レポート書式)。"
-            "**どのモデルの学習データにも含まれない**ので、RAG の効果がはっきり見える。",
+            "The pack was **invented for this tutorial; the pack supplies the reference facts "
+            "used here**. Compare this empty-index answer with RAG in step C.",
+            "このパックは**チュートリアル用に作った架空の資料で、ここで使う参照情報を提供する**。"
+            "手順 C で、この知識なしの回答と RAG ありの回答を比べる。",
         ),
     )
     card(
@@ -947,21 +942,21 @@ def ask_first_slide(deck: Deck) -> None:
             "2 min. Start the ingestion (step B) right after this question: on a CPU laptop the "
             "knowledge-graph extraction takes minutes. Do A BEFORE ingesting so the off arm is "
             "clean: with "
-            "nothing ingested the agent's own search finds nothing. Start a fresh session (/quit, then "
-            "r4) as the On arm does: /cost totals the whole session, and the history of Labs "
-            "1.1–1.3 is re-sent with every request, so an old session inflates the count. Count "
-            "tool calls with Ctrl+O; the turn count is +1 per question in every arm and tells "
-            "nothing. Correct answer (only in the "
-            "pack): KRSO-1D v2 (rule RM-1), Moho 28 km, mantle 7.9 km/s, reject |residual| > 2.5 s "
+            "nothing ingested the agent's own search finds nothing. Start a fresh session "
+            "(/quit → Ctrl+Q → r4) as the On arm does: /cost totals the whole session, and the "
+            "history of Labs 1.1–1.3 is re-sent with every request, so an old session inflates "
+            "the count. Count tool calls with Ctrl+O; the turn count is +1 per question in every "
+            "arm and tells nothing. The pack supplies these reference facts: "
+            "KRSO-1D v2 (rule RM-1), Moho 28 km, mantle 7.9 km/s, reject |residual| > 2.5 s "
             "(rule PQ-3).",
             "2 分。この質問の直後に取り込み(手順 B)を開始する(CPU の PC ではナレッジグラフの抽出に数分"
             "かかる)。この質問(手順 A)は必ず取り込み(手順 B)より前に行い、RAG なしの条件を確実にする。"
             "何も取り込んで"
             "いなければ、エージェント自身の検索も何も見つけない。オンの条件と同じく新しいセッションで"
-            "始める(/quit → r4)。/cost はセッション全体の合計で、Lab 1.1〜1.3 の履歴は毎回の"
+            "始める(/quit → Ctrl+Q → r4)。/cost はセッション全体の合計で、Lab 1.1〜1.3 の履歴は毎回の"
             "リクエストで送り直されるため、古いセッションのままだと数字が膨らむ。ツール呼び出しは "
             "Ctrl+O で数える。ターン数はどの条件でも質問 1 つにつき 1 増えるだけで、差が出ない。"
-            "正解(パックにのみ記載):"
+            "正解(パックが提供する参照情報):"
             "KRSO-1D v2(規則 RM-1)、モホ面 28 km、マントル 7.9 km/s、|残差| > 2.5 秒で棄却"
             "(規則 PQ-3)。",
         ),
@@ -970,50 +965,48 @@ def ask_first_slide(deck: Deck) -> None:
 
 
 BUILD_CODE = (
-    "# ask the agent (it ingests a whole folder):\n"
-    "Ingest the folder docs/tutorial/data/knowledge-pack/en\n"
-    "into this project's knowledge.\n"
+    "# human — run the CLI directly for the whole folder:\n"
+    "!r4 rag bulk-upload docs/tutorial/data/knowledge-pack/en --project default\n"
     "\n"
     "/rag docs             # wait until the pack is listed",
-    "# ask the agent (it ingests a whole folder):\n"
-    "docs/tutorial/data/knowledge-pack/ja フォルダを、\n"
-    "このプロジェクトのナレッジに取り込んで。\n"
+    "# human — run the CLI directly for the whole folder:\n"
+    "!r4 rag bulk-upload docs/tutorial/data/knowledge-pack/ja --project default\n"
     "\n"
     "/rag docs             # wait until the pack is listed",
 )
 
 BUILD_NOTES = (
-    "Start this ingestion first; the knowledge-graph extraction takes minutes on CPU, and on "
-    "this 3B stack retrieval does not use the graph yet (UMRS_RAG_GRAPH_LANE=auto stays off; "
-    "deploy/standalone/env/base.env). Wait until /rag docs lists the pack before step C. "
-    "Alternative: /rag upload <file> "
-    "once per file (/rag upload does not take a folder). Japanese attendees use knowledge-pack/ja; "
-    "the English-only default embedder ranks it less sharply, so if retrieval misses, fall back "
-    "to the EN pack.\n"
-    "What runs: the agent calls knowledge_ingest; file contents are uploaded to UMRS and a "
-    "durable ingest job is queued there (knowledge_tools.py::_queue_durable_ingest, _build_knowledge_ingest). Knowledge writes "
-    "are open by default (/acquisition off or extend <graph> restricts them; "
-    "knowledge_write_gate.py::_DEFAULT); each knowledge_ingest call still asks for approval. "
-    "The job chunks, embeds, stores and extracts the graph on UMRS (here the stand-alone "
-    "UMRS on your laptop), not inside the console.\n"
-    "Scope: chunk → embed → vector store is the general RAG pipeline (LangChain vector stores, "
-    "OpenAI file_search); 256-token chunks, e5-base-v2 and pgvector are R4/UMRS's settings. "
-    "Knowledge kept per project on UMRS, filled by a server job, is R4-specific: Claude Code and "
-    "opencode have no built-in document index; OpenAI vector stores are hosted per account.",
-    "この取り込みは最初に開始する。CPU ではナレッジグラフの抽出に数分かかるが、この 3B の構成の"
-    "検索ではまだグラフを使わない(UMRS_RAG_GRAPH_LANE=auto がオフのまま。"
-    "deploy/standalone/env/base.env)。手順 C の前に、/rag docs にパックが並ぶまで待つ。別法:/rag upload <file> を 1 ファイルずつ"
-    "(フォルダは指定できない)。日本語の参加者は knowledge-pack/ja を使う。既定の英語用埋め込み"
-    "モデルでは順位付けが甘いので、検索が外れたら英語パックを使う。\n"
-    "裏で起きること:エージェントが knowledge_ingest を呼び、ファイルの中身を UMRS に送り、UMRS 上に"
-    "取り込みジョブを登録する(knowledge_tools.py::_queue_durable_ingest, _build_knowledge_ingest)。ナレッジへの書き込みは"
-    "既定で許可されている(/acquisition off や extend <graph> で制限できる)。knowledge_ingest の"
-    "呼び出しごとに承認は求められる。分割・埋め込み・保存・グラフ抽出は UMRS(ここでは PC 上"
-    "の単体版 UMRS)で動き、コンソールの中では動かない。\n"
-    "位置づけ:分割 → 埋め込み → ベクトルストアは一般的な RAG の流れ(LangChain のベクトルストア、"
-    "OpenAI の file_search)。256 トークンのチャンク・e5-base-v2・pgvector は R4/UMRS の設定。"
-    "プロジェクトごとのナレッジを UMRS に置き、サーバのジョブで作るのは R4 独自(Claude Code と "
-    "opencode には文書索引の機能がなく、OpenAI のベクトルストアはアカウント単位のクラウド保存)。",
+    "Start direct ingestion first; graph extraction takes minutes on CPU, and this 3B stack does not retrieve from it yet (UMRS_RAG_GRAPH_LANE=auto stays off; "
+    "deploy/standalone/env/base.env). Wait until /rag docs lists the pack before step C. Alternative: /rag upload <file>, one file at a time. Preferred Japanese route: "
+    "knowledge-pack/ja and pre-work STANDALONE_MULTILINGUAL=1, selecting separate me5b with intfloat/multilingual-e5-base. Re-ingest after selecting me5b; old e5 vectors are not "
+    "converted. The English pack and question are diagnostic fallback only, not preferred.\n"
+    "Human ! runs the CLI directly: UMRS receives the files and queues durable ingest jobs, with no model call, proposal or approval card. Optional agent stretch: "
+    "knowledge_graph_propose → your approval → knowledge_graph_decide → "
+    "knowledge_ingest(proposal_id), with two or three cards. Without the approved graph-extension proposal, UMRS returns 409 proposal_required. Its final call queues the same kind of job "
+    "(knowledge_tools.py::_queue_durable_ingest, _build_knowledge_ingest). Chunking, embedding, "
+    "storage and graph extraction run on the stand-alone UMRS, not in the console.\n"
+    "Scope: chunk → embed → vector store is general RAG (LangChain vector stores, OpenAI file_search). R4/UMRS uses 256-token chunks → configured embedding space (default "
+    "e5-base-v2; multilingual me5b in the pre-work configuration) → pgvector. Per-project "
+    "knowledge on UMRS, filled by a server job, is R4-specific: Claude Code and opencode have "
+    "no built-in document index; OpenAI vector stores are hosted per account.",
+    "この直接取り込みを最初に開始する。グラフ抽出は CPU で数分かかるが、この 3B 構成の検索では"
+    "まだ使わない(UMRS_RAG_GRAPH_LANE=auto がオフ。deploy/standalone/env/base.env)。"
+    "手順 C の前に /rag docs にパックが並ぶまで待つ。別法は /rag upload <file> で 1 ファイル"
+    "ずつ。日本語で推奨する経路は knowledge-pack/ja と事前準備の STANDALONE_MULTILINGUAL=1。"
+    "独立した me5b と intfloat/multilingual-e5-base を選び、選択後に再取り込みする。旧 e5 "
+    "ベクトルは変換されない。英語パックと英語の質問は診断用の代替に限り、推奨経路ではない。\n"
+    "人の ! は CLI を直接実行し、UMRS がファイルを受け取って永続的な取り込みジョブを登録する。"
+    "モデル呼び出し・提案・承認カードは不要。任意のエージェント発展は "
+    "knowledge_graph_propose → 自分の承認 → knowledge_graph_decide → "
+    "knowledge_ingest(proposal_id) で、2〜3 枚のカードを確認する。承認済みのグラフ拡張提案が"
+    "なければ UMRS は 409 proposal_required を返す。最後の呼び出しが同種のジョブを登録する"
+    "(knowledge_tools.py::_queue_durable_ingest, _build_knowledge_ingest)。分割・埋め込み・"
+    "保存・グラフ抽出は単体版 UMRS で行い、コンソール内では行わない。\n"
+    "位置づけ:分割 → 埋め込み → ベクトルストアは一般的な RAG(LangChain、OpenAI "
+    "file_search)。R4/UMRS の設定は 256 トークンのチャンク → 設定された埋め込み空間"
+    "(既定 e5-base-v2、事前準備の多言語設定では me5b)→ pgvector。プロジェクトごとの"
+    "ナレッジを UMRS のサーバジョブで作る点は R4 独自。Claude Code と opencode には文書索引が"
+    "なく、OpenAI のベクトルストアはアカウント単位のクラウド保存。",
 )
 
 
@@ -1027,14 +1020,16 @@ def _build_rag_right(slide) -> None:
         w,
         Inches(1.8),
         (
-            "Same pipeline as the “RAG end to end” slide (256-token chunks → e5-base-v2 → "
-            "pgvector), now on your laptop. The ingest job also has the local model extract a "
-            "knowledge graph: minutes on CPU, and on this small stack retrieval does not use it yet.",
-            "「RAG の全体像」と同じ流れ(256 トークンに分割 → e5-base-v2 で埋め込み → pgvector)を"
-            "PC 上で動かす。取り込みジョブはローカルのチャットモデルでナレッジグラフ(概念とその関係)"
-            "も抽出する。CPU では数分かかるが、この小さな構成の検索ではまだ使わない。",
+            "256-token chunks → configured embedding space → pgvector. Default: e5-base-v2. "
+            "Japanese pre-work selects separate me5b (intfloat/multilingual-e5-base): re-ingest; "
+            "old e5 vectors are not converted. Graph extraction takes minutes on CPU; this small "
+            "stack does not retrieve from it yet.",
+            "256 トークンのチャンク → 設定された埋め込み空間 → pgvector。既定は e5-base-v2。"
+            "日本語の事前準備では独立した me5b(intfloat/multilingual-e5-base)を選び、再取り込み"
+            "する。旧 e5 ベクトルは変換されない。グラフ抽出は CPU で数分かかるが、この小さな"
+            "構成の検索ではまだ使わない。",
         ),
-        size=13,
+        size=12,
     )
     tag(slide, x + w, BODY_TOP, "r4tuned")
     y = BODY_TOP + Inches(1.95)
@@ -1045,12 +1040,14 @@ def _build_rag_right(slide) -> None:
         w,
         Inches(1.45),
         (
-            "The agent calls knowledge_ingest: the files go to UMRS, whose ingest job adds them "
-            "to this project's knowledge. search_docs and /rag read it from there.",
-            "エージェントが knowledge_ingest を呼ぶと、ファイルは UMRS に送られ、UMRS 上の取り込み"
-            "ジョブがその中身をこのプロジェクトのナレッジに加える。search_docs と /rag はそこから読む。",
+            "Human ! runs the CLI directly. Optional agent stretch: propose → approve → decide → "
+            "knowledge_ingest(proposal_id), with proposal/approval cards; otherwise 409 "
+            "proposal_required. /rag upload <file> handles one file.",
+            "人の ! は CLI を直接実行。任意のエージェント発展:提案 → 承認 → 決定 → "
+            "knowledge_ingest(proposal_id)。提案・承認カードを使い、承認済み提案がなければ "
+            "409 proposal_required。/rag upload <file> は 1 ファイル用。",
         ),
-        size=13,
+        size=12,
     )
     tag(slide, x + w, y, "r4")
 
@@ -1071,7 +1068,7 @@ def build_rag_slide(deck: Deck) -> None:
         Inches(7.6),
         Inches(3.4),
         BUILD_CODE,
-        size=14,
+        size=11,
         title=("console", "コンソール"),
     )
     _build_rag_right(slide)
@@ -1103,7 +1100,10 @@ EFFECT_ROWS = [
     ],
     [
         ("Off — agent", "オフ:エージェント"),
-        ("before B: /quit, r4, chat; /cost", "B の前に /quit → r4 → チャット、/cost"),
+        (
+            "before B: /quit → Ctrl+Q → r4, chat; /cost",
+            "B の前に /quit → Ctrl+Q → r4 → チャット、/cost",
+        ),
         "",
         "",
         "",
@@ -1260,7 +1260,7 @@ def effect_slide(deck: Deck) -> None:
 SKILL_CODE = (
     "!mkdir -p .r4/skills && cp -r \\\n"
     "  docs/tutorial/data/skills/residual-report .r4/skills/\n"
-    "/quit      # then start r4 again\n"
+    "/quit → Ctrl+Q → r4  # restart the console\n"
     "/skills    # listed, off until you write “residual”"
 )
 
@@ -1293,7 +1293,7 @@ INSTRUCTIONS_NOTES = (
     "nearest), each capped at 4,000 chars, 8,000 in total, into the system message as "
     "<repo_briefing>; _system_message re-reads them on every request, so an R4.md edit applies "
     "on the next turn (briefing.py::find_instruction_files, load_briefing, agent.py::_system_message). Skills are scanned once when the "
-    "session starts (session.py::CompanionSession._init_collaborators), hence /quit and restart. Instruction files: every R4.md, "
+    "session starts (session.py::CompanionSession._init_collaborators), hence /quit → Ctrl+Q → r4. Instruction files: every R4.md, "
     "AGENTS.md, agent.md, AGENT.md, CLAUDE.md, OPENCODE.md found walking up from the folder. "
     "Skill folders: ./.r4/skills, ./skills, ~/.config/r4/companion/skills, ~/.config/r4/skills "
     "(skills.py::skills_dir, SkillRegistry.user_skill_roots). The "
@@ -1332,7 +1332,7 @@ INSTRUCTIONS_NOTES = (
     "各 4,000 字、合計 8,000 字までを <repo_briefing> としてシステムメッセージに入れる。"
     "_system_message がモデルへのリクエストのたびに読み直すので、R4.md の変更は次のターンから効く"
     "(briefing.py::find_instruction_files, load_briefing、agent.py)。スキルはセッション開始時に 1 回だけ読む"
-    "(session.py::CompanionSession._init_collaborators)。だから /quit して再起動する。指示ファイルは R4.md・AGENTS.md・agent.md・"
+    "(session.py::CompanionSession._init_collaborators)。だから /quit → Ctrl+Q → r4 の順で再起動する。指示ファイルは R4.md・AGENTS.md・agent.md・"
     "AGENT.md・CLAUDE.md・OPENCODE.md を現在のフォルダから上へ探す。スキルの場所は ./.r4/skills、"
     "./skills、~/.config/r4/companion/skills、~/.config/r4/skills(skills.py::skills_dir, SkillRegistry.user_skill_roots)。"
     "リポジトリのフォルダ"
@@ -1468,9 +1468,9 @@ def instructions_slide(deck: Deck) -> None:
         CONTENT_W,
         Inches(0.45),
         (
-            "E, then: /quit and r4 (MCP tools load at session start), and ask “Which models are "
-            "available on the platform? Call the MCP tool mcp.hatch-platform-tools.list_models.”",
-            "E のあと:/quit → r4 で再起動し、「使えるモデルは? MCP のツール "
+            "E: /quit → Ctrl+Q → r4 (loads MCP tools), then ask “Which models are available? "
+            "Call mcp.hatch-platform-tools.list_models.”",
+            "E:/quit → Ctrl+Q → r4(MCP ツールを読み込み)のあと、「使えるモデルは? "
             "mcp.hatch-platform-tools.list_models を呼んで」と依頼。",
         ),
         size=12,

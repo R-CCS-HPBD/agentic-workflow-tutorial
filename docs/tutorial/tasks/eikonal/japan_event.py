@@ -168,6 +168,16 @@ def _plot_map(fig, ax, event: dict, picks: list[dict]) -> None:
     fig.colorbar(sc, ax=ax, label="late (red) / early (blue), s")
 
 
+def pick_source_label(event: dict) -> str:
+    """Identify the catalogue honestly instead of labelling every pick set as ISC."""
+    source = str(event.get("source", ""))
+    if source.lower().startswith("synthetic"):
+        return "picks: SYNTHETIC tutorial fallback; no real catalogue data"
+    if "International Seismological Centre" in source:
+        return "picks: ISC Bulletin (doi:10.31905/D808B830)"
+    return "picks: source in event.json"
+
+
 def plot(out: Path, event: dict, picks: list[dict], T, origin_xy, h) -> None:
     import matplotlib
 
@@ -179,7 +189,7 @@ def plot(out: Path, event: dict, picks: list[dict], T, origin_xy, h) -> None:
     _plot_map(fig, ax2, event, picks)
     fig.suptitle(
         f"{event['region']} · {event['origin_time']} · depth {event['depth_km']:.0f} km "
-        "· picks: ISC Bulletin (doi:10.31905/D808B830)",
+        f"· {pick_source_label(event)}",
         fontsize=10,
     )
     fig.tight_layout()

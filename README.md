@@ -1,68 +1,62 @@
-# Agentic Workflow Tutorial — R4 + UMRS
+# Agentic workflow tutorial: R4 + UMRS
 
-A standalone **instruction and exercise pack** for working scientists learning
-agentic workflows with R4 + UMRS. The theme is seismic first arrivals and a
-Japanese RAG lab with multilingual-e5 embeddings. Updated **2026-11-30**.
+Learn agentic workflows by solving a scientific problem. You will speed up a 3-D seismic solver, compare its results with earthquake observations, run a model search, and build a Japanese retrieval-augmented generation (RAG) lab.
 
-This repository deliberately contains tutorial material only: no deployment
-secrets, private CI state, or private-repository history.
+The hands-on material is available in English and Japanese. This public repository contains only tutorial material, not deployment secrets, private CI state, or private-repository history. Updated **2026-12-01**.
 
-## Start here
+## Start with the prework
 
-Read the attendee prework in either language **before installing anything**:
+Read the prework before installing anything:
 
-- **English:** [`docs/tutorial/en/00-prework.md`](docs/tutorial/en/00-prework.md)
-- **日本語:** [`docs/tutorial/ja/00-prework.md`](docs/tutorial/ja/00-prework.md)
+- **English:** [Attendee prework](docs/tutorial/en/00-prework.md)
+- **日本語：** [受講前の準備](docs/tutorial/ja/00-prework.md)
 
-**No Docker or Podman yet?** Prework **§1A** gives the supported setup for:
+The prework helps you choose a supported container setup, install the prerequisites, and check that everything works.
 
-| Your system | Supported engine path |
-|---|---|
-| Debian / Ubuntu Linux | Rootless Podman with the Compose v2 provider and user socket |
-| Fedora / Rocky / AlmaLinux | Rootless Podman with the Compose v2 provider and user socket |
-| macOS | Homebrew Podman + `docker-compose`, with `podman machine` |
-| Windows 11 | **WSL2 only**: Docker Desktop integration, or rootless Podman inside Ubuntu |
+| Your system | Supported setup |
+| --- | --- |
+| Debian or Ubuntu Linux | Rootless Podman with the Compose v2 provider and user socket |
+| Fedora, Rocky, or AlmaLinux | Rootless Podman with the Compose v2 provider and user socket |
+| macOS | Homebrew Podman, `docker-compose`, and `podman machine` |
+| Windows 11 | Windows Subsystem for Linux 2 (WSL2) with Docker Desktop integration, or rootless Podman inside Ubuntu |
 
-Native Windows is not supported. Do not edit PATH just to point at an assumed
-`/opt/podman/bin` location: use the package manager's environment. Verify
-`docker compose version && docker info`, or `podman compose version && podman info`,
-**before** running `./r4-local up`. If `up` failed because no engine was running,
-finish the engine setup first rather than running `doctor` as an installer check.
+Native Windows is not supported. Use the environment provided by your package manager; do not point `PATH` at an assumed `/opt/podman/bin` directory.
 
-## What this repository contains
+Before starting the stack, verify your container engine:
 
-| Path | Contents |
-|---|---|
-| `docs/tutorial/en/` and `docs/tutorial/ja/` | Attendee prework, Part 1/2 labs, facilitator guidance, and the optional model/harness deep reference |
-| `docs/tutorial/slides/` | Finished **55-slide EN and JA decks**, plus their Python sources, code comments, figures, and build/check scripts |
-| `docs/tutorial/tasks/` | Eikonal-solver exercises, benchmarks, answer keys, comparison tasks, and the earthquake data downloader |
-| `docs/tutorial/data/` | EN/JA knowledge packs, including the Japanese KRSO documents used for multilingual RAG |
-| `docs/tutorial/workflows/` | Scientific workflow examples, local dry-run helpers, and material checks |
-| `docs/tutorial/background/` | Measured probes and their JSON results, including the English-e5 versus multilingual-e5 comparison |
-| `docs/tutorial/kit/` | EN/JA prework announcements, tester script/report template, and review checklist |
-| `docs/tutorial/README.md` | Material inventory and data policy, including the ISC citation and synthetic-fallback rules |
+```bash
+# Docker
+docker compose version && docker info
 
-The finished slide decks are:
+# Podman
+podman compose version && podman info
+```
 
-- [`docs/tutorial/slides/tutorial-r4-umrs.en.pptx`](docs/tutorial/slides/tutorial-r4-umrs.en.pptx)
-- [`docs/tutorial/slides/tutorial-r4-umrs.ja.pptx`](docs/tutorial/slides/tutorial-r4-umrs.ja.pptx)
+If `./r4-local up` fails because the engine is not running, finish the engine setup first. Run `./r4-local doctor` only after `up` succeeds.
 
-## Runtime repository is separate
+## Choose your guide
 
-This is **not** another R4 or UMRS implementation and does not itself boot the
-stack. To run the exercises, first obtain a suitable release of the platform:
+| Guide | Use it to |
+| --- | --- |
+| [Part 1 labs (English)](docs/tutorial/en/01-part1-labs.md) · [日本語](docs/tutorial/ja/01-part1-labs.md) | Start the stack, work with an agent, optimize the solver, and try RAG |
+| [Part 2 labs (English)](docs/tutorial/en/02-part2-labs.md) · [日本語](docs/tutorial/ja/02-part2-labs.md) | Build scientific workflows and extend the exercises |
+| [Facilitator guide (English)](docs/tutorial/en/03-facilitator-guide.md) · [日本語](docs/tutorial/ja/03-facilitator-guide.md) | Prepare and run a tutorial session |
+| [Model and agent-harness reference (English)](docs/tutorial/en/04-background-model-agent-harness.md) · [日本語](docs/tutorial/ja/04-background-model-agent-harness.md) | Explore the optional technical background |
+
+## Install and start the runtime
+
+This repository contains tutorial material, not the R4 or UMRS runtime. The lab commands use `docs/tutorial/...` inside a matching R4 checkout on your own machine.
+
+Clone the runtime with its submodules:
 
 ```bash
 git clone --recurse-submodules https://github.com/R-CCS-HPBD/r4.git
 cd r4
 ```
 
-The lab commands refer to `docs/tutorial/...` inside a matching R4 checkout.
-Follow this repository's guides alongside that material. The R4 standalone
-setup runs **on your own machine**, not in this instructional repository.
-
-For the smallest chat model, run **one** complete standalone invocation from a
-compatible R4 checkout:
+From that R4 checkout, start the minimal standalone stack. The prework normally
+selects a model tier automatically. If we asked you to use the smallest
+3-billion-parameter (`3B`) chat model, run the command for your container engine:
 
 ```bash
 # Docker
@@ -72,23 +66,32 @@ STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-loc
 STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b
 ```
 
-The engine, multilingual embeddings, minimal package and 3B model selection all
-travel with `up`; there is no separate `export` to miss. On macOS,
-`STANDALONE_MODEL_HOST=native` uses the native Ollama app (Metal) when installed.
-Existing e5 vectors and volumes are not reset by opting into the separate `me5b`
-multilingual space; **re-ingest the Japanese pack** so it receives multilingual-e5
-vectors. English material is only a diagnostic fallback, not the preferred
-Japanese path.
+These settings start multilingual embeddings alongside the minimal model. On macOS, `STANDALONE_MODEL_HOST=native` uses the native Ollama app with Metal when Ollama is installed.
 
-Only after `up` succeeds should you run:
+The `me5b` multilingual space is separate from the existing e5 space and does not reset existing vectors or volumes. Re-ingest the Japanese knowledge pack so that it receives multilingual-e5 vectors. Use the English pack only as a diagnostic fallback, not as the preferred Japanese retrieval path.
+
+After `up` succeeds, check the installation:
 
 ```bash
 ./r4-local doctor
 ```
 
-## Documentation and licence
+## Explore the material
 
-Hands-on content is provided in English and Japanese. Where the versions differ,
-the English source is currently authoritative; the Japanese pages are the
-preferred attendee path. The content remains under the
-[Apache License 2.0](LICENSE).
+| Path | Contents |
+| --- | --- |
+| `docs/tutorial/en/` and `docs/tutorial/ja/` | Prework, labs, facilitator guides, and the optional deep reference |
+| `docs/tutorial/slides/` | Finished 55-slide English and Japanese decks, Python sources, figures, and build checks |
+| `docs/tutorial/tasks/` | Eikonal-solver exercises, benchmarks, answer keys, and the earthquake data downloader |
+| `docs/tutorial/data/` | English and Japanese RAG knowledge packs, including the Japanese KRSO documents |
+| `docs/tutorial/workflows/` | Scientific workflow examples, local dry-run helpers, and material checks |
+| `docs/tutorial/background/` | Measured probes and JSON results, including the embedding comparison |
+| `docs/tutorial/kit/` | Prework emails, tester materials, and the Japanese review checklist |
+
+Slide decks: [English PowerPoint](docs/tutorial/slides/tutorial-r4-umrs.en.pptx) · [Japanese PowerPoint](docs/tutorial/slides/tutorial-r4-umrs.ja.pptx)
+
+For the full inventory and data policy, see the [tutorial materials guide](docs/tutorial/README.md).
+
+## Language and license
+
+The Japanese pages are the preferred attendee path. If the two versions differ, the English source is authoritative. The material is provided under the [Apache License 2.0](LICENSE).

@@ -1,14 +1,18 @@
 # Tester report — R4 + UMRS tutorial
 
-Dated 2026-11-23 template · fill in, then send to `<CONTACT>` with the
-screenshots. Step ids follow [tester-script.md](tester-script.md). No
-names or e-mail addresses needed in the file; no tokens or configuration
-files.
+Template dated 2026-11-23.
 
-Date of the run:
-Tester id (initials or a number the maintainer gave you):
+Complete this report while following the [tester runbook](tester-script.md),
+then send it and the screenshots to `<CONTACT>`. Step IDs match the runbook.
+Do not include names, email addresses, tokens, or configuration files in the
+report.
 
-## A. Machine
+| Run field | Your entry |
+|---|---|
+| Date of the run | |
+| Tester ID (initials or a number the maintainer gave you) | |
+
+## A. Record the machine
 
 | Item | Value |
 |---|---|
@@ -24,9 +28,9 @@ Tester id (initials or a number the maintainer gave you):
 | Repository commit (`git rev-parse --short HEAD`) | |
 | Network (home / office / venue Wi-Fi; roughly how fast) | |
 | Model chosen by `./r4-local up` | |
-| Saw the two expected image warnings in B3? (yes / no / only one: which) | |
+| Image warnings in B3 (`predates umrs-docmodels`, `has no umrs.extensions entry points`): saw neither / saw one or both (which?) | |
 
-## B. Pre-work
+## B. Run the pre-work
 
 | Step | PASS / FAIL | Start–end (or minutes) | Notes (questions asked and your answers, retries, anything you had to guess) |
 |---|---|---|---|
@@ -38,14 +42,14 @@ Tester id (initials or a number the maintainer gave you):
 | B6 lab packages (`labs ok`?) | | | |
 | B7 `./r4-local check --tutorial` | | | |
 
-Table printed by `./r4-local check --tutorial` (paste it whole, even when
-all PASS):
+Paste the whole table printed by `./r4-local check --tutorial`, even when every
+row passes:
 
 ```text
 
 ```
 
-## C. Lab 1.1
+## C. Run Lab 1.1
 
 | Step | PASS / FAIL | Minutes | Notes |
 |---|---|---|---|
@@ -59,13 +63,13 @@ all PASS):
 | C7 `tail -3` check | | | last station: |
 | C8 `/context` (window / budget shown) | | | |
 
-The agent's final answer in C6 (paste):
+Paste the agent's final answer in C6:
 
 ```text
 
 ```
 
-## D. Lab 2.2
+## D. Run Lab 2.2
 
 | Step | PASS / FAIL | Minutes | Notes |
 |---|---|---|---|
@@ -78,37 +82,37 @@ The agent's final answer in C6 (paste):
 | D7 status, results | | | |
 | D8 report.md (ak135 RMS: ; best RMS: ) | | | |
 
-Data used: real picks (`kii-channel-2021-12-03`) / `synthetic-kii`
+Data used (choose one): real picks (`kii-channel-2021-12-03`) / `synthetic-kii`
 
-## E. Failure output
+## E. Capture failure output
 
-For each FAIL: the step id, then the last 50 lines of the terminal or the
-console text, and `./r4-local doctor` (or `r4 doctor`, or
-`/workflow results <id>` + `/job <id>` for Lab 2.2) as the script says.
+For each FAIL, provide the step ID, the last 50 lines of the terminal or
+console text, and the diagnostic output requested by the runbook:
+`./r4-local doctor`, `r4 doctor`, or `/workflow results <id>` + `/job <id>`
+for Lab 2.2.
 
 ```text
 Step:
 
 ```
 
-## F. Findings in your own words
+## F. Describe findings in your own words
 
-- Where did you have to guess, search, or do something the page did not
-  say?
+- Where did you have to guess, search, or do something the page did not say?
 - What took much longer than the page's estimate?
-- Anything confusing in the wording (EN or JA page)?
+- Was anything confusing in the wording of the English or Japanese page?
 
-## G. Screenshots
+## G. List screenshots
 
 List each file with the step it shows.
 
 | File name | Step | What it shows |
 |---|---|---|
-| | B5 | console with `/health` |
+| | B5 | Console with `/health` |
 | | B7 | `check --tutorial` table |
 | | C2 | Settings pane |
-| | C4 | verbose trace (Ctrl+O), Activity tray (F9) |
+| | C4 | Verbose trace (Ctrl+O), Activity tray (F9) |
 | | C5 | `/web` |
-| | C6 | one approval card |
+| | C6 | One approval card |
 | | C8 | `/context` |
-| | D6 | workflow graph |
+| | D6 | Workflow graph |
