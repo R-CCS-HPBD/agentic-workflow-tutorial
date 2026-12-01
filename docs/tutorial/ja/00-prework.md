@@ -32,6 +32,52 @@ macOS は、新規セットアップの Mac でコマンド 1 つによる起動
 
 Python 版の `podman-compose` には対応していません。
 
+### 必要なホストツールをインストールする
+
+まず、すでにインストールされているものを確認します。
+
+```bash
+git --version
+python3 --version
+curl --version
+nc -h
+openssl version
+```
+
+見つからないコマンドがある場合は、お使いの OS に合う手順を実行します。
+
+**Debian または Ubuntu Linux、および Windows 11 WSL2 の Ubuntu：**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git python3 curl netcat-openbsd openssl
+```
+
+`netcat-openbsd` が `nc` コマンドを提供します。Windows では、PowerShell ではなく
+必ず Ubuntu 内で実行してください。
+
+**Fedora、Rocky Linux、AlmaLinux：**
+
+```bash
+sudo dnf install -y git python3 curl nmap-ncat openssl
+```
+
+`nmap-ncat` が `nc` コマンドを提供します。
+
+**macOS：** Apple の Command Line Tools を入れ、Git と Python は Homebrew で
+インストールします。`curl`、`nc`、LibreSSL の `openssl` は macOS に最初から含まれ
+ています。
+
+```bash
+xcode-select --install
+eval "$(brew shellenv)"
+brew install git python
+hash -r
+```
+
+インストール後、上の 5 つの確認コマンドをもう一度実行します。続いて手順 1A の
+コンテナエンジンのセットアップに進みます。
+
 ### モデルのダウンロード量を確認する
 
 スタックはメモリ容量に合わせて無料のモデルを選びます。上記のディスク容量に、

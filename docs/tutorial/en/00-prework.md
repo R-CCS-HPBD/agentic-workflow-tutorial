@@ -29,6 +29,51 @@ You also need:
 - Provider installation: macOS uses `brew install podman docker-compose`;
   Linux uses `docker-compose-plugin` or the Compose v2 binary.
 
+### Install the host tools
+
+First check what is already installed:
+
+```bash
+git --version
+python3 --version
+curl --version
+nc -h
+openssl version
+```
+
+If a command is missing, follow the instructions for your system.
+
+**Debian or Ubuntu Linux, and Ubuntu in Windows 11 WSL2:**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git python3 curl netcat-openbsd openssl
+```
+
+`netcat-openbsd` provides the `nc` command. On Windows, run these commands
+inside Ubuntu, not PowerShell.
+
+**Fedora, Rocky Linux, or AlmaLinux:**
+
+```bash
+sudo dnf install -y git python3 curl nmap-ncat openssl
+```
+
+`nmap-ncat` provides the `nc` command.
+
+**macOS:** Install Apple's Command Line Tools and use Homebrew for Git and
+Python. macOS already includes `curl`, `nc`, and LibreSSL's `openssl`.
+
+```bash
+xcode-select --install
+eval "$(brew shellenv)"
+brew install git python
+hash -r
+```
+
+After installation, rerun the five version checks above. Then continue with the
+container-engine setup in section 1A.
+
 ### Estimate your model download
 
 The stack selects a free model for your memory; add its size to the disk space.
