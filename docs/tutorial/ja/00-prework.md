@@ -23,7 +23,7 @@ macOS は、新規セットアップの Mac でコマンド 1 つによる起動
 
 ほかに、次のものが必要です。
 
-- `git`、`python3`、`curl`、`nc`、`openssl`
+- `git`、`python3`、`curl`、`nc`、`openssl`、`uv`
 - 空いているポート 8080 と 5555〜5563
 - 次の**どちらか一方**のエンジン：Docker + Compose v2、または Podman 4.7
   以上（`podman compose`）で、プロバイダに Docker Compose v2 を使うもの
@@ -42,6 +42,7 @@ python3 --version
 curl --version
 nc -h
 openssl version
+uv --version
 ```
 
 見つからないコマンドがある場合は、お使いの OS に合う手順を実行します。
@@ -75,8 +76,17 @@ brew install git python
 hash -r
 ```
 
-インストール後、上の 5 つの確認コマンドをもう一度実行します。続いて手順 1A の
-コンテナエンジンのセットアップに進みます。
+macOS、Linux、WSL2 の Ubuntu では、Astral 公式のスタンドアロンインストーラで
+**uv** もインストールします。
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+インストールが完了したら新しいターミナルを開き、`uv --version` を実行します。
+`uv` が見つからない場合は、インストーラが表示した PATH の手順を確認してください。
+その後、上の 6 つの確認コマンドをもう一度実行し、手順 1A のコンテナエンジンの
+セットアップに進みます。
 
 ### モデルのダウンロード量を確認する
 

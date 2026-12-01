@@ -22,7 +22,7 @@ expect it to work; please try it and report the result.
 
 You also need:
 
-- `git`, `python3`, `curl`, `nc`, and `openssl`
+- `git`, `python3`, `curl`, `nc`, `openssl`, and `uv`
 - Free ports 8080 and 5555–5563
 - **One** engine: Docker with Compose v2, or Podman 4.7+ (`podman compose`)
   with Docker Compose v2 as provider. Python `podman-compose` is unsupported.
@@ -39,6 +39,7 @@ python3 --version
 curl --version
 nc -h
 openssl version
+uv --version
 ```
 
 If a command is missing, follow the instructions for your system.
@@ -71,8 +72,17 @@ brew install git python
 hash -r
 ```
 
-After installation, rerun the five version checks above. Then continue with the
-container-engine setup in section 1A.
+On macOS, Linux, and Ubuntu in WSL2, install **uv** with Astral's official
+standalone installer:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+When the installer finishes, open a new terminal and check `uv --version`. If
+the shell cannot find `uv`, follow the PATH instructions printed by the
+installer. After installation, rerun the six version checks above. Then
+continue with the container-engine setup in section 1A.
 
 ### Estimate your model download
 
