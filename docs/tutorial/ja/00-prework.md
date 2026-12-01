@@ -1,6 +1,6 @@
 # チュートリアル前にノート PC を準備する
 
-2026-11-30 · R4 + UMRS チュートリアル · 日本語 ([English](../en/00-prework.md))
+2026-12-01 · R4 + UMRS チュートリアル · 日本語 ([English](../en/00-prework.md))
 
 **イベント当日までに**、手順 1〜5 を必ず完了してください。minimal 構成の
 R4 + UMRS、Lab 1.4 で使う多言語埋め込み、コンソール、演習用パッケージを
@@ -105,6 +105,14 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 追加してください。ノート PC の CPU（中央処理装置）でも動作しますが、回答には
 数十秒かかる場合があります。
 
+**コンテナ VM のメモリ割り当ては、ノート PC 全体の RAM とは別です。** チュートリアルの
+軽量構成（`STANDALONE_MINIMAL=1` と macOS 上のネイティブ Ollama
+（`STANDALONE_MODEL_HOST=native`）の組み合わせ）では、Docker Desktop または
+Podman の VM を **8 GB** にします。full イメージ（`STANDALONE_MINIMAL=0`）や
+Ollama も VM 内で動かす構成では **16 GB** にしてください。大きいモデルには、
+上表のモデル用メモリも別途必要です。この VM の既定値を下げても、ノート PC
+全体の RAM 16 GB 要件や、Linux／WSL2 の共有メモリの確認は変わりません。
+
 ## 1A. コンテナエンジンをインストールして確認する
 
 事前確認では、システムパッケージの自動インストールや PATH の書き換えは行いません。
@@ -164,10 +172,11 @@ podman info
    hash -r
    ```
 
-2. macOS 上の [Ollama アプリ](https://ollama.com/download) でチャットモデルを
-   動かす場合は、下の 8 GB の machine を使います。RAM 16 GB の Mac では、
-   このネイティブアプリを使ってください。それより大きい Mac でチャットをコンテナに
-   入れて動かす場合は、`--memory 8192` を `--memory 16384` に変更します。
+2. **下の 8 GB 割り当てが既定なのは、minimal サービスとネイティブ
+   [Ollama アプリ](https://ollama.com/download) を使う構成だけです。**
+   RAM 16 GB の Mac では、このネイティブアプリを使ってください。full イメージや
+   チャットモデルもコンテナで動かす場合は、Mac の全メモリと空き容量に応じて
+   16 GB とし、`--memory 8192` を `--memory 16384` に変更します。
    machine がすでにある場合は、`podman machine init` を省略します。
 
    ```bash
@@ -184,13 +193,27 @@ podman info
 
    ここでは、`podman compose` が Homebrew の Compose v2 プラグインを使います。
 
-4. 任意：macOS 上の Ollama アプリを使う場合は、インストールして開き、手順 3 の
-   `up` に `STANDALONE_MODEL_HOST=native` を追加します。
+4. 8 GB の軽量 VM を使うには、ネイティブ Ollama アプリをインストールして開き、
+   手順 3 の `up` に `STANDALONE_MODEL_HOST=native` を追加します。アプリは VM の
+   外で Mac のメモリと Metal を使うため、VM 内の CPU 実行よりも高速です。
 
    ```bash
    brew install --cask ollama
    open -a Ollama
    ```
+
+5. 既存環境のボリュームを削除せずに VM のメモリを変更するには、スタックを停止し、
+   実際に使う構成に合わせて次を実行します。
+
+   ```bash
+   ./r4-local down
+   podman machine stop
+   podman machine set --memory 16384  # 8192 は minimal＋ネイティブ Ollama の場合だけ
+   podman machine start
+   ```
+
+   Docker Desktop では、**Settings → Resources → Memory** で同じように変更します。
+   minimal＋ネイティブ Ollama だけを 8 GB とし、full／コンテナ内 Ollama は 16 GB にします。
 
 ### Windows 11：WSL2 とコンテナエンジンを用意する
 
