@@ -76,6 +76,25 @@ After `up` succeeds, check the installation:
 ./r4-local doctor
 ```
 
+## Stop, reset, or uninstall
+
+Stop the stack without deleting data:
+
+```bash
+./r4-local down
+```
+
+To delete its projects, knowledge, stored files, and downloaded models but keep the cached service images, run `deploy/standalone/standalone.sh reset --yes`.
+
+**Only to destroy a disposable installation**, including its service images, run this separately for each engine you actually used (not automatically for both):
+
+```bash
+STANDALONE_ENGINE=docker ./r4-local uninstall --yes
+STANDALONE_ENGINE=podman ./r4-local uninstall --yes
+```
+
+Each command removes that engine's stack containers, volumes, and service images, including optional profiles. It does not remove the repository checkout, `env/.env.secrets`, `env/local.env`, or your r4 client configuration. Never run it against data you need. The tutorial prework asks you to `down` and keep the stack, not to uninstall it.
+
 ## Explore the material
 
 | Path | Contents |
