@@ -66,6 +66,8 @@ STANDALONE_ENGINE=docker STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-loc
 STANDALONE_ENGINE=podman STANDALONE_MULTILINGUAL=1 STANDALONE_MINIMAL=1 ./r4-local up --model llama3.2:3b
 ```
 
+If host tools, Docker/Podman + Compose v2, uv, or native Ollama on macOS are missing, `up` presents one download/start plan. Approve it interactively or with `--yes`; supported apt/dnf/pacman/Homebrew packages may request sudo. Nothing downloads without approval, no vendor repository or shell startup file is added, and healthy reruns leave the existing installation alone. Declining keeps the manual prework as the fallback.
+
 These settings start multilingual embeddings alongside the minimal model. On macOS, `STANDALONE_MODEL_HOST=native` uses the native Ollama app with Metal when Ollama is installed.
 
 The `me5b` multilingual space is separate from the existing e5 space and does not reset existing vectors or volumes. Re-ingest the Japanese knowledge pack so that it receives multilingual-e5 vectors. Use the English pack only as a diagnostic fallback, not as the preferred Japanese retrieval path.
