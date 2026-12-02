@@ -1,6 +1,6 @@
 # Prepare your laptop for the tutorial
 
-Dated 2026-12-01 · R4 + UMRS tutorial · EN ([日本語](../ja/00-prework.md))
+Dated 2026-12-02 · R4 + UMRS tutorial · EN ([日本語](../ja/00-prework.md))
 
 Complete sections 1–5 **before the event**. You will prepare a minimal local
 R4 + UMRS stack, multilingual embeddings for Lab 1.4, a working console, and
@@ -109,9 +109,15 @@ need the additional host/model memory shown above. This does not lower the
 
 ## 1A. Install and verify a container engine
 
-Preflight neither silently installs system packages nor rewrites PATH. Use
-package-manager paths; never manually add `/opt/podman/bin` or another
-installation-specific directory to PATH.
+**Simplest path:** on apt/dnf/pacman-based Linux or macOS with Homebrew, let
+`./r4-local up` handle it. Before checking the engine, it presents one plan for
+any missing host tools, Docker/Podman + Compose v2, uv, and native Ollama on
+macOS. An interactive yes (or `--yes`) authorizes those downloads and starts;
+the package manager may request sudo. **Nothing downloads without your
+approval**, no vendor repository or shell startup file is added, and current
+engines are left alone. An explicit `STANDALONE_MODEL_HOST=container` prevents
+a native-Ollama install. Declining stops without changing the host, so use the
+manual steps below in that case or on an unsupported OS/package manager.
 
 1. If an engine is installed, run its checks:
 
@@ -123,8 +129,8 @@ installation-specific directory to PATH.
    podman compose version && podman info
    ```
 
-2. If either passes, go to section 2. Otherwise, install **one** engine using
-   your OS path below.
+2. If either passes, go to section 2. Otherwise, approve `up`'s plan or install
+   **one** engine manually using your OS path below.
 
 ### Linux: install rootless Podman
 
