@@ -424,6 +424,23 @@ select another Python, so use the client's `.venv/bin/python` exactly as shown.
    ./r4-local down
    ```
 
+7. **Do not uninstall before the tutorial.** Keep the stopped stack and its data.
+   Only if we explicitly ask you to destroy a disposable test installation,
+   including its service images, run this separately for each engine you used:
+
+   ```bash
+   STANDALONE_ENGINE=docker ./r4-local uninstall --yes
+   STANDALONE_ENGINE=podman ./r4-local uninstall --yes
+   ```
+
+   Run only the command for the engine you actually used, never both just
+   because both are installed. Each command destroys that engine's containers,
+   projects, knowledge vectors, stored files, downloaded models, and service
+   images, including optional profiles. It leaves the checkout,
+   `env/.env.secrets`, `env/local.env`, and your r4 client configuration alone.
+   To destroy only the data and keep cached images, use
+   `deploy/standalone/standalone.sh reset --yes` instead.
+
 ## 6. Know where your data goes
 
 Files and results use local SeaweedFS, document vectors use local Postgres +
